@@ -8,22 +8,43 @@ A tool to build and review clickable HTML prototypes:
 
 ---
 
-## Install (once per machine)
+## For users
 
-In Claude Code:
+Type these commands in Claude Code.
 
-```
-/plugin marketplace add hung026/genpro
-/plugin install genpro@genpro
-```
+**Install** (once per machine):
 
-Update to the latest version: `/plugin marketplace update genpro`.
+| Step | Command | What it does |
+|---|---|---|
+| 1 | `/plugin marketplace add hung026/genpro` | Tells Claude Code where to find GenPro (the GitHub repo). Installs nothing yet. |
+| 2 | `/plugin install genpro@genpro` | Downloads and installs the plugin, including the `genpro` skill. |
+| 3 | `/reload-plugins` | Loads the plugin into the current session. Starting a new session does the same. |
+
+**Update** (when a new version is released):
+
+| Step | Command | What it does |
+|---|---|---|
+| 1 | `/plugin marketplace update genpro` | Refreshes the list from GitHub, so Claude Code sees the new version. |
+| 2 | `/plugin update genpro@genpro` | Replaces your installed copy with the new version. |
+| 3 | `/reload-plugins` | Loads the new version into the current session. Starting a new session does the same. |
+
+In `genpro@genpro`, the first name is the plugin and the second is the marketplace (the source added in Install step 1).
+
+---
+
+## For publishers
+
+**Release a new version:**
+
+1. Make your changes.
+2. Increase `version` in `.claude-plugin/plugin.json` (e.g. `0.1.0` → `0.1.1`).
+3. Commit and push to GitHub.
 
 ---
 
 ## Usage
 
-1. Tell Claude: "build a prototype for <feature>, scenarios in <file / description>". Claude asks for the target folder if the repo does not define one (default suggestion: `genpro-output/<kebab-slug>/`).
+1. Tell Claude: "build a prototype for <feature></feature>, scenarios in <file / description>". Claude asks for the target folder if the repo does not define one (default suggestion: `genpro-output/<kebab-slug>/`).
 2. Open `genpro-studio/Genpro.html` in Chrome / Edge → Upload → **Open folder** → pick the prototype folder.
 3. Review + comment → **Save**.
 4. Tell Claude: "apply the comments" → Claude works through the comments left in the file.
