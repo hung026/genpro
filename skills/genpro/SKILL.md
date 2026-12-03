@@ -2,7 +2,6 @@
 name: genpro
 description: Use whenever a clickable HTML prototype must be built or changed so that it opens in GenPro (the prototype viewer shipped with this plugin), including applying the review notes GenPro saved into it. Triggers - "genpro", "gen prototype", "làm prototype", "dựng prototype", "tạo prototype", "sửa prototype", "thêm kịch bản vào prototype", "sửa theo comment", "làm theo comment", "đọc file notes .md", "build the HTML prototype". Use it even if the user does not name GenPro.
 ---
-
 # genpro
 
 Requirement (doc or chat) → prototype folder that opens in GenPro → stop for user review.
@@ -36,11 +35,9 @@ Project instructions that add preconditions (e.g. "requirement must be approved 
 3. **Manifest:** one scenario per input scenario (same id + name, `desc` = happy path); `device`; `intent` = the
    source's id (ticket, change id) or `""`; one toggle per simulated condition the scenarios need (none → `[]`).
 4. **Build / edit** per CONTRACT. Missing real asset → inline SVG or visible placeholder, never a dead path. No
-   "PROTOTYPE" label on screen. Notes → apply per CONTRACT "Notes": each done line is deleted from `proto-notes`, the
-   rest stays there.
+   "PROTOTYPE" label on screen. Notes → apply per CONTRACT "Notes": each done line is deleted from `proto-notes`, the rest stays there.
 5. **Self-check:** run `bash "<skill>/check.sh" "<target folder>"` → fix every `FAIL`, rerun until `0 FAIL`; each
    `WARN` → fix, or keep it and say why in the report.
 6. **Stop + report:** folder path, scenarios, toggles, note lines done / kept (why), mismatches with the requirement
    source, and what could not be verified (GenPro cannot be opened from here → status = "built", not "verified").
-   Next step for the user: open `<absolute path of genpro-studio/Genpro.html>` in Chrome / Edge → Upload → "Mở folder" →
-   `<target folder>`. Do not edit requirement docs or commit unless the project's instructions say so.
+   Next step for the user: open `<absolute path of genpro-studio/Genpro.html>` in Chrome / Edge → Upload → "Mở folder" →`<target folder>`. Do not edit requirement docs or commit unless the project's instructions say so.
