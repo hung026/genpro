@@ -1,0 +1,13 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "genpro",
+  "description": "GenPro prototype tool",
+  "owner": { "name": "hung026" },
+  "plugins": [
+    {
+      "name": "genpro",
+      "description": "Build clickable HTML prototypes with Claude and review them in GenPro.",
+      "source": "./"
+    }
+  ]
+}

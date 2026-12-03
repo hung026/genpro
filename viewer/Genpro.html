@@ -1,0 +1,2636 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenPro</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<!-- All UI texts live in assets/texts.js (edit there). data-tool: Download (as HTML) embeds the texts inline instead. -->
+<script src="assets/texts.js" data-tool></script>
+<style>
+/* GenPro: fixed shell for HTML prototypes, spatial (glass) style. Contract: ../skills/genpro/CONTRACT.md
+   Background = assets/background.png or assets/background.jpg (png wins if both exist): replace it, then run build-brand.sh. */
+:root{
+  --font:"Helvetica Neue",Helvetica,-apple-system,BlinkMacSystemFont,Arial,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+  /* glass (Figma "My space" window): white 16% fill + 1px white 22% edge + blur 15 */
+  --glass:rgba(255,255,255,.16);
+  --glass-edge:rgba(255,255,255,.22);
+  --frame-r:32px;
+  --gap:12px;
+  --glass-strong:rgba(255,255,255,.24);
+  --float:rgba(34,34,40,.72); /* boxes that float over the (usually white) prototype: menu, popover, comment list */
+  --glass-line:rgba(255,255,255,.10);
+  --glass-hi:rgba(255,255,255,.05);
+  --glass-sel:rgba(255,255,255,.10);
+  --blur:blur(15px);
+  --shadow:0 24px 60px rgba(0,0,0,.22);
+  --brand-h:76px;             /* shell header = logo row: logo sits lower from the top edge, panels start lower */
+  --pgap:8px;                 /* gap between the inner panels (Figma: 8px) */
+  --panel-r:16px;             /* inner panel radius (Figma: 16) */
+  --panel:rgba(0,0,0,.2);     /* inner panel fill (Figma: black 20%) */
+  --shell-pad:28px;
+  --cm-w0:68px; --cm-w:300px; --cm-h:300px; /* comment box: slim / open width, open height */
+  --rail-left:112px; --rail-w:56px; --rail-open:140px;
+  --t1:rgba(255,255,255,.96); --t2:rgba(255,255,255,.72); --t3:rgba(255,255,255,.50);
+  --accent:#64b5ff; --on:#0a84ff; --live:#30d158;
+  --warn:#ffd60a; --warn-bg:rgba(255,214,10,.12); --warn-line:rgba(255,214,10,.35);
+  --err:#ff8a80; --err-bg:rgba(255,69,58,.14); --err-line:rgba(255,69,58,.40);
+  --nav-w:300px; --nav-min:260px; --nav-max:480px;
+  --insp-w:300px;
+  /* motion: see MOTION below */
+  --ease:cubic-bezier(.22,.8,.24,1);
+  --dur-in:.8s;     /* every frame / screen open = Inspect panel speed */
+  --dur-out:.2s;    /* collapse / close (Inspect panel + comment box: --dur-panel) */
+  --dur-panel:.8s;  /* side panel (Inspect) open + close, resizes the stage in the same motion */
+  --hover:.2s cubic-bezier(.3,1.4,.6,1); /* every hover motion (scale / rotate) = left menu icon */
+  --grow:.38s var(--ease); /* hover that widens a bar / button to show its label = left menu opening */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{font-family:var(--font);color:var(--t1);overflow:hidden;-webkit-font-smoothing:antialiased;
+  background:url("assets/background.png") center/cover no-repeat fixed,url("assets/background.jpg") center/cover no-repeat fixed #000000}
+body::before{content:"";position:fixed;inset:0;background:rgba(0,0,0,.08);pointer-events:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+/* glass (common): tinted fill + blur + edge + shadow; boxes floating over the prototype set background:var(--float) */
+.glass{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-edge);position:relative;
+  box-shadow:var(--shadow)}
+
+/* .win = [rail (floats, left)] [shell = logo + nav + stage in ONE glass window] [Inspect (own short window, on demand)] */
+.win{position:relative;display:flex;align-items:center;gap:var(--gap);height:100vh;
+  padding:clamp(20px,4.5vh,56px) clamp(20px,3.5vw,56px) clamp(28px,6vh,64px) calc(var(--rail-left) + var(--rail-w) + 20px)}
+
+/* ---------- left rail: slim bar → widens on hover to show the names ---------- */
+.rail-wrap{position:absolute;left:var(--rail-left);top:50%;translate:0 -50%;width:var(--rail-w);z-index:20;display:flex;justify-content:flex-end}
+/* fixed radius (never animated): only the width stretches */
+.rail{flex:none;display:flex;flex-direction:column;gap:4px;border-radius:calc(var(--rail-w) / 2);padding:10px 8px;width:var(--rail-w);overflow:hidden;
+  transition:width var(--grow)}
+.rail-wrap:hover .rail,.rail-wrap:focus-within .rail,.rail-wrap:has(.menu.open) .rail{width:var(--rail-open)}
+.ri{position:relative;display:flex;align-items:center;gap:12px;flex:none;width:100%;height:40px;padding:0 9px;border-radius:20px;color:var(--t1);white-space:nowrap;transition:background .2s}
+.ri svg{width:22px;height:22px;flex:none;display:block;transition:transform var(--hover)}
+.ri:hover{background:var(--glass-hi)}
+.ri:hover svg{transform:scale(1.15)}
+.ri.fake{cursor:default}
+.ri:is(.ri-off,:disabled){opacity:.35;cursor:not-allowed}
+.ri:is(.ri-off,:disabled):hover{background:none}
+.ri:is(.ri-off,:disabled):hover svg{transform:none}
+.ri[aria-expanded="true"],.ri[aria-pressed="true"]{background:var(--glass-sel)}
+/* glowing dot (common): --dot = its color */
+.live-dot,.ri[data-edit="true"]::after,.cm-dot,.toast::before{background:var(--dot);box-shadow:0 0 6px 1px var(--dot)}
+/* Edit mode (Ctrl+E): blinking green dot on the Inspect button + panel title */
+.live-dot,.ri[data-edit="true"]::after{--dot:var(--live);width:7px;height:7px;border-radius:50%;animation:blink 2.4s ease-in-out infinite}
+.ri[data-edit="true"]::after{content:"";position:absolute;top:6px;left:24px}
+/* ============ MOTION (common): every open / close. Speed = --ease / --dur-* in :root.
+   Direction class: .fx-down / .fx-up / .fx-left / .fx-right. Open = add .slide; close = fxOut(el, done) in JS. */
+.fx-down{--sy:-12px}.fx-up{--sy:12px}.fx-left{--sx:-18px}.fx-right{--sx:18px}
+@keyframes slide-in{from{opacity:0;transform:translate(var(--sx,0),var(--sy,0))}to{opacity:1;transform:none}}
+@keyframes slide-out{from{opacity:1;transform:none}to{opacity:0;transform:translate(var(--sx,0),var(--sy,0))}}
+.slide,.loading{animation:slide-in var(--dur-in) var(--ease) both}
+.slide-out{animation:slide-out var(--dur-out) var(--ease) both}
+/* Inspect panel: width animates with the fade, so the stage resizes in the same motion */
+@keyframes insp-in{from{width:0;margin-left:-14px;opacity:0}to{width:var(--insp-w);margin-left:0;opacity:1}}
+@keyframes insp-out{from{width:var(--insp-w);margin-left:0;opacity:1}to{width:0;margin-left:-14px;opacity:0}}
+body.inspecting .insp{animation:insp-in var(--dur-panel) var(--ease) both}
+body.insp-closing .insp{animation:insp-out var(--dur-panel) var(--ease) both}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* short divider: a hairline inset from both edges (default 16px) */
+.sep-t,.sep-b{position:relative}
+.sep-t::before,.sep-b::after{content:"";position:absolute;left:var(--sep-inset,16px);right:var(--sep-inset,16px);border-top:.5px solid var(--glass-line);pointer-events:none}
+.sep-t::before{top:0}
+.sep-b::after{bottom:0}
+/* names: hidden while slim; slide in one by one as the bar opens (--i = row index), fade out together */
+.ri-label{font-size:13.5px;font-weight:600;line-height:18px;white-space:nowrap;color:var(--t1);opacity:0;transform:translateX(18px);
+  transition:opacity .12s,transform .12s}
+.rail-wrap:hover .ri-label,.rail-wrap:focus-within .ri-label,.rail-wrap:has(.menu.open) .ri-label{opacity:1;transform:none;
+  transition:opacity .2s calc(.1s + var(--i,0) * 45ms),transform .28s var(--ease) calc(.1s + var(--i,0) * 45ms)}
+.rail>:nth-child(2){--i:1}.rail>:nth-child(3){--i:2}.rail>:nth-child(4){--i:3}.rail>:nth-child(5){--i:4}.rail>:nth-child(6){--i:5}.rail>:nth-child(7){--i:6}
+.menu{position:absolute;left:calc(100% + 10px);top:8px;min-width:170px;border-radius:18px;padding:6px;display:none;background:var(--glass-strong)}
+.menu.open{display:block}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:nowrap}
+.menu button:hover{background:var(--glass-sel)}
+.menu svg{width:18px;height:18px;flex:none;opacity:.85}
+
+/* ---------- shell: ONE glass window holding logo + navigation + stage (Figma "Window") ---------- */
+.shell{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;border-radius:var(--frame-r);padding:0 var(--shell-pad) var(--shell-pad)}
+.shell-body{flex:1;min-height:0;display:flex;gap:var(--pgap)}
+/* inner panels: flat black 20% on the glass, no blur of their own (Figma "Panel") */
+.panel{background:var(--panel);border-radius:var(--panel-r)}
+
+/* ---------- left navigation ---------- */
+.nav-col{flex:none;width:var(--nav-w);display:flex;flex-direction:column;min-height:0;position:relative}
+.brand{flex:none;white-space:nowrap;align-self:flex-start;height:var(--brand-h);display:flex;align-items:center;transition:transform var(--hover),filter .2s;transform-origin:left center}
+.brand img{height:28px;width:auto;display:block}
+.brand:hover{transform:scale(1.04);filter:drop-shadow(0 0 14px rgba(255,230,200,.35))}
+.brand:active{transform:scale(.97)}
+.nav{flex:1;display:flex;flex-direction:column;min-height:0;border-radius:var(--panel-r);overflow:hidden}
+.nav-scroll{flex:1;overflow-y:auto;padding:20px 16px 12px}
+.nav-scroll::-webkit-scrollbar,.cm-body::-webkit-scrollbar{width:8px}
+.nav-scroll::-webkit-scrollbar-thumb,.cm-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:8px}
+.nav-foot{flex:none;padding:12px 16px 14px;text-align:center}
+.info-head{display:flex;align-items:flex-start;gap:6px}
+.info-head h1{flex:1;min-width:0;font-size:17px;line-height:23px;font-weight:700;word-break:break-word}
+.caret{flex:none;width:24px;height:24px;margin-top:-1px;border-radius:50%;display:grid;place-items:center;color:var(--t2);transition:background .15s}
+.caret:hover{background:var(--glass-sel);color:var(--t1)}
+.caret svg{width:14px;height:14px;transition:transform .2s}
+.caret[aria-expanded="true"] svg{transform:rotate(180deg)}
+.meta{display:grid;grid-template-columns:62px 1fr;gap:4px 8px;font-size:12px;line-height:17px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--glass-hi)}
+.meta dt{color:var(--t3)}
+.meta dd{color:var(--t2);word-break:break-word}
+.meta code{font-family:var(--mono);font-size:11.5px}
+/* every section after the title opens with a short divider (.sep-t; line sits 16px from the nav edges) */
+.sec-h{font-size:12px;font-weight:600;color:var(--t3);margin:18px 4px 8px;padding-top:18px;--sep-inset:-4px}
+.sc{display:block;width:100%;border-radius:14px;padding:10px 12px;margin-bottom:4px;font-size:12px;line-height:17px;color:var(--t2);transition:background .15s}
+.sc b{display:block;font-size:13.5px;font-weight:600;color:var(--t1)}
+.sc .desc{display:none;margin-top:3px}
+.sc.on .desc{display:block}
+.sc b span{font-family:var(--mono);font-size:11.5px;color:var(--accent);margin-right:6px}
+.sc:hover{background:var(--glass-hi)}
+.sc.on{background:var(--glass-sel)}
+.tg{display:flex;align-items:center;gap:10px;width:100%;padding:8px 6px;border-radius:12px;font-size:13px;line-height:18px}
+.tg:hover{background:var(--glass-hi)}
+.sw{width:34px;height:20px;border-radius:999px;background:rgba(255,255,255,.22);position:relative;flex:none;transition:background .15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.tg.on .sw{background:var(--on)}
+.tg.on .sw::after{left:16px}
+.empty-note{font-size:12.5px;line-height:18px;color:var(--t3);margin-top:8px}
+.reset{display:inline-flex;align-items:center;justify-content:center;height:40px;min-width:40px;padding:0 9px;border-radius:999px;background:var(--glass-hi);font-size:13px;font-weight:600;transition:background .2s,padding var(--grow)}
+.reset svg{width:20px;height:20px;flex:none;transition:transform var(--grow)}
+.reset span{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width var(--grow),opacity .2s,margin var(--grow)}
+.reset:hover:not(:disabled){background:var(--glass-sel);padding:0 16px 0 12px}
+.reset:hover:not(:disabled) svg{transform:rotate(-180deg)}
+.reset:hover:not(:disabled) span{max-width:60px;opacity:1;margin-left:6px}
+.reset:disabled{opacity:.4;cursor:not-allowed}
+/* below the nav box, inside the window bottom padding: nav and stage keep the same bottom edge */
+.copyright{position:absolute;left:0;right:0;bottom:calc(-1 * var(--shell-pad) + 4px);text-align:center;font-size:10.5px;line-height:14px;color:var(--t2);text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none}
+.msg{border-radius:12px;padding:8px 10px;font-size:12px;line-height:17px;margin-top:12px;border:.5px solid}
+.msg.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.msg.err{background:var(--err-bg);border-color:var(--err-line);color:var(--err)}
+.msg b{display:block;margin-bottom:2px}
+.msg ul{margin:4px 0 0 16px;font-family:var(--mono);font-size:11px;word-break:break-all}
+
+/* resize handle: the whole right edge of the nav (fills the gap to the stage), grip bar in the middle */
+.resizer{position:absolute;top:0;bottom:0;right:calc(-1 * var(--pgap) - 3px);width:calc(var(--pgap) + 6px);cursor:ew-resize;touch-action:none;z-index:30;display:grid;place-items:center}
+.resizer::after{content:"";width:4px;height:44px;border-radius:4px;background:rgba(255,255,255,.30);transition:background .15s,height var(--hover)}
+.resizer:hover::after,.resizer.active::after{background:rgba(255,255,255,.75);height:72px}
+body.resizing{cursor:ew-resize;user-select:none}
+/* nothing loaded yet: upload screen only (no navigation pane), logo stays */
+body.empty .nav,body.empty .resizer,body.empty .copyright{display:none}
+body.empty .nav-col{width:0;margin-right:calc(-1 * var(--pgap))}
+body.resizing iframe{pointer-events:none}
+
+/* ---------- stage + device ---------- */
+/* stage-wrap = stage (rebuilt on every load) + overlays that survive it (Save + Import, comment list) */
+.stage-wrap{flex:1;min-width:0;position:relative;display:flex}
+.stage{flex:1;min-width:0;position:relative;overflow:hidden;border-radius:var(--panel-r)}
+.device-box{position:absolute;left:50%;top:50%;transform-origin:center center}
+.device-box.cm-anim{transition:transform var(--dur-panel) var(--ease)}
+.stage-wrap:has(.cm-fab.open) .device-box.cm-anim{transition-duration:var(--dur-in)}
+/* phone frame: screen size comes from DEVICES, bezel drawn here */
+.frame-phone{border-radius:56px;padding:12px;background:#0d0d0f;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 40px 90px rgba(0,0,0,.5)}
+.frame-phone .screen{border-radius:44px;overflow:hidden;background:#fff}
+/* hovering the bezel = pointing at the whole screen (see screenRootEl): same blue as the component hover */
+.frame-phone.bezel-hot{box-shadow:0 0 0 2px var(--accent),0 0 20px 3px rgba(100,181,255,.55),0 40px 90px rgba(0,0,0,.5)}
+.screen iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+
+/* prev / next scenario arrows: only while hovering the stage */
+.sc-nav{position:absolute;top:50%;z-index:2;width:56px;height:80px;margin-top:-40px;display:grid;place-items:center;
+  color:var(--t1);opacity:0;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5));transition:opacity .2s,transform var(--hover)}
+.sc-nav svg{width:34px;height:34px;stroke-width:2.4}
+.sc-nav.prev{left:16px}.sc-nav.next{right:16px}
+.stage:hover .sc-nav{opacity:.75;pointer-events:auto}
+.stage:hover .sc-nav:disabled{opacity:.2;pointer-events:none}
+.stage:hover .sc-nav:hover{opacity:1;transform:scale(1.25)}
+.sc-nav:active{transform:scale(1.05)!important}
+.dropzone{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--t2);cursor:pointer;transition:background .2s}
+.dropzone:hover{background:var(--glass-hi)}
+.dropzone:hover svg{transform:scale(1.12)}
+.dropzone::after{content:"";position:absolute;inset:20px;border:1px dashed rgba(255,255,255,.22);border-radius:22px;pointer-events:none}
+.dropzone svg{width:44px;height:44px;margin-bottom:12px;opacity:.85;transition:transform var(--hover)}
+.dropzone h2{font-size:20px;font-weight:700;color:var(--t1);margin-bottom:6px}
+.dropzone p{font-size:13.5px;line-height:20px}
+
+/* drag over the window: only the stage lights up */
+.stage::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;z-index:5;
+  background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.65),inset 0 0 60px rgba(255,255,255,.18);transition:opacity .15s}
+body.dragging .stage::after{opacity:1}
+.empty-nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100%;text-align:center;color:var(--t2)}
+.empty-nav p{font-size:15px;font-weight:600;color:var(--t1)}
+.empty-nav svg{width:56px;height:24px;color:var(--t2);animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translateX(-4px)}50%{transform:translateX(6px)}}
+.loading{position:absolute;left:50%;bottom:24px;translate:-50% 0;padding:6px 14px;border-radius:999px;font-size:12.5px}
+
+/* ---------- right panel: Inspect (Ctrl+E). Shown only while body.inspecting ---------- */
+/* shorter than the shell, vertically centered; hidden until Inspect is switched on */
+.insp{flex:none;width:var(--insp-w);height:min(600px,68vh);align-self:center;border-radius:var(--frame-r);display:none;flex-direction:column;min-height:0;overflow:hidden}
+.insp>*{min-width:var(--insp-w)}
+body.inspecting .insp,body.insp-closing .insp{display:flex}
+.insp-head{flex:none;display:flex;align-items:center;gap:8px;padding:16px 12px 12px 18px}
+.insp-head h2{flex:1;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+.insp-x{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--t2);font-size:18px;line-height:1}
+.insp-x:hover{background:var(--glass-sel);color:var(--t1)}
+.insp-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column}
+/* Details: collapsed by default, pinned to the bottom of the panel body */
+.det{margin-top:auto;padding-top:8px;--sep-inset:0}
+.det-tg{display:flex;align-items:center;gap:6px;width:100%;padding:6px 2px;font-size:12px;font-weight:600;color:var(--t3);transition:color .15s}
+.det-tg:hover{color:var(--t2)}
+.det-tg svg{width:12px;height:12px;transform:rotate(-90deg);transition:transform .2s}
+.det-tg[aria-expanded="true"] svg{transform:none}
+.det-body{padding-top:8px}
+.insp .hint{font-size:12.5px;line-height:19px;color:var(--t2)}
+.insp .field{margin-bottom:14px}
+.insp .lbl{font-size:11.5px;font-weight:600;color:var(--t3);margin-bottom:4px}
+.insp .val{font-size:13px;line-height:19px;color:var(--t1);word-break:break-word}
+.insp .val code{font-family:var(--mono);font-size:12px;color:var(--accent)}
+.insp .val.muted{color:var(--t3)}
+.insp .txt{padding:8px 10px;border-radius:10px;background:var(--glass-hi);white-space:pre-wrap}
+/* Notes (business rule / NFR per data-gp): editable in Edit mode, read-only otherwise */
+/* one box per description (= one "- " bullet in proto-notes); boxes grow with their text */
+.insp .lbl-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.note-add{width:22px;height:22px;margin:-3px -2px -3px 0;border-radius:50%;display:grid;place-items:center;color:var(--t2);font-size:17px;font-weight:500;line-height:1;transition:background .15s,color .15s,transform var(--hover)}
+.note-add:hover{background:var(--glass-sel);color:var(--t1);transform:scale(1.15)}
+.notes{display:flex;flex-direction:column;gap:6px}
+/* text box (common): Description boxes + popover */
+.insp textarea.note,.pop textarea{display:block;width:100%;field-sizing:content;resize:none;border-radius:10px;background:var(--glass-hi);color:var(--t1);font:13px/19px var(--font);outline:none}
+.insp textarea.note{min-height:56px;max-height:240px;padding:8px 10px;border:.5px solid var(--glass-line)}
+.insp textarea.note:focus,.pop textarea:focus{border-color:var(--accent)}
+.insp textarea.note::placeholder,.pop textarea::placeholder{color:var(--t3)}
+.insp textarea.note.saved{animation:saved-glow 1s var(--ease) both}
+/* panel footer (tool only): result messages, orphans, unsaved count. Save / Import .md live bottom-right of the stage. */
+.insp-foot{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 16px 14px;--sep-inset:0}
+.insp-foot:empty{display:none}
+.insp-foot .msg{margin-top:0}
+.insp-foot .msg ul{max-height:84px;overflow-y:auto}
+.foot-msg{font-size:12px;line-height:17px;color:var(--t2)}
+.foot-dirty{font-size:12px;line-height:17px;color:var(--warn);font-weight:600}
+/* actions (tool only): ONE block bottom-right of the stage = Save | Import .md, split by a thin line.
+   Hover = the label slides out (Save: right of its icon, Import: left of it), pushing the line aside.
+   .dirty = unsaved changes (white edge) · #btnSave.busy = writing (spinner) · .saved = green edge for 300ms. */
+.act-fab{position:absolute;bottom:22px;right:22px;z-index:6;display:flex;height:30px;border-radius:9px;border-width:.5px;
+  transition:border-color .3s,box-shadow .3s}
+.act-fab.dirty{border-color:rgba(255,255,255,.9);box-shadow:var(--shadow),0 0 8px rgba(255,255,255,.22)}
+.act-fab.saved{border-color:var(--live);box-shadow:var(--shadow),0 0 10px rgba(48,209,88,.55);transition:none}
+.act-btn{position:relative;display:flex;align-items:center;padding:0 8px;color:var(--t1);transition:background .2s,color .2s}
+.act-btn:first-child{border-radius:8.5px 0 0 8.5px}
+.act-btn+.act-btn{border-radius:0 8.5px 8.5px 0;border-left:.5px solid var(--glass-line)}
+.act-btn:hover{background:var(--glass-hi)}
+.act-btn:disabled{color:var(--t3);cursor:default}
+.act-btn svg{flex:none;width:15px;height:15px}
+.act-lbl{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:11.5px;font-weight:600;line-height:30px;
+  transition:max-width var(--grow),margin var(--grow),opacity .2s}
+.act-btn:hover .act-lbl{max-width:64px;opacity:1}
+#btnSave:hover .act-lbl{margin-left:6px}
+#btnMdIn:hover .act-lbl{margin-right:6px}
+.act-spin{display:none;flex:none;width:13px;height:13px;margin:1px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;
+  animation:act-spin .7s linear infinite}
+#btnSave.busy{pointer-events:none}
+#btnSave.busy svg{display:none}
+#btnSave.busy .act-spin{display:block}
+@keyframes act-spin{to{transform:rotate(360deg)}}
+.fab-badge{position:absolute;top:-7px;left:-7px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;background:var(--on);
+  font-size:9.5px;font-weight:700;line-height:15px;text-align:center;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none}
+.fab-badge:empty{display:none}
+/* right-click menu: icon buttons; unusable item = .off, hover shows why under the buttons */
+.ctx{position:fixed;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:2px;max-width:260px;border-radius:999px;padding:4px;background:var(--float)}
+.ctx button{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--t1);transition:background .15s}
+.ctx button:hover:not(.off){background:var(--glass-sel)}
+.ctx button.del{color:var(--err)}
+.ctx button.del:hover:not(.off){background:var(--err-bg)}
+.ctx button svg{width:20px;height:20px;transition:transform var(--hover)}
+.ctx button:hover:not(.off) svg{transform:scale(1.2)}
+.ctx button.off{color:var(--t3);cursor:not-allowed}
+.ctx:has(.ctx-why:not([hidden])){border-radius:18px}
+.ctx-why{flex-basis:100%;font-size:11.5px;line-height:16px;color:var(--t2);padding:2px 10px 6px;word-break:break-word}
+/* text popover (Sửa chữ / Comment) at the right-click point. Saved = green glow, then it closes. */
+.pop{position:fixed;z-index:61;width:290px;border-radius:16px;padding:8px;background:var(--float)}
+.pop-lbl{display:flex;align-items:center;gap:6px;margin:0 2px 6px;font-size:11.5px;font-weight:600;color:var(--t3)}
+.pop-lbl code{font-family:var(--mono);font-weight:400;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop-box{position:relative}
+.pop textarea{min-height:38px;max-height:200px;padding:9px 38px 9px 10px;border:1px solid var(--glass-line)}
+.pop-ok{position:absolute;right:6px;bottom:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--t1);opacity:.3;
+  transition:opacity .15s,color .15s,transform var(--hover)}
+.pop-ok svg{width:18px;height:18px}
+.pop-ok:hover{opacity:1;color:var(--live);transform:scale(1.15)}
+.pop.saved .pop-ok{opacity:0;pointer-events:none}
+.pop.saved textarea{animation:saved-glow 1s var(--ease) both}
+@keyframes saved-glow{
+  0%,35%{border-color:var(--live);box-shadow:0 0 0 2px rgba(48,209,88,.35),0 0 16px rgba(48,209,88,.45)}
+  100%{border-color:var(--glass-line);box-shadow:none}}
+.kind{display:inline-block;padding:0 6px;border-radius:5px;font:600 9.5px/15px var(--font);letter-spacing:.4px;text-transform:uppercase;
+  background:rgba(100,181,255,.22);color:var(--accent)}
+.kind.edit{background:rgba(48,209,88,.2);color:var(--live)}
+/* comment list: pill top-right of the stage; blue dot = at least 1 comment / edit.
+   Open = the pill itself stretches left + down (fixed radius = no warping). */
+.cm-fab{position:absolute;top:22px;right:22px;z-index:7;width:var(--cm-w0);height:44px;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;align-items:flex-end;
+  transition:width var(--dur-panel) var(--ease),height var(--dur-panel) var(--ease)}
+/* height stops above the vertical middle of the stage, where the "next screen" arrow sits (50% ± 40px) */
+.cm-fab.open{width:var(--cm-w);height:max(160px,min(var(--cm-h),calc(50% - 70px)));transition-duration:var(--dur-in)}
+/* the button is part of the box, not a second piece: no own fill / ring when open; only a soft hover */
+.cm-btn{flex:none;width:var(--cm-w0);height:44px;padding:0;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:4px;color:var(--t1);outline:none;
+  transform:translateX(calc(var(--cm-w) - 100%));transition:background .2s,transform var(--dur-panel) var(--ease)}
+.cm-btn svg{width:22px;height:22px;transition:transform var(--hover)}
+.cm-btn svg.cm-arrow{width:14px;height:14px;opacity:.8;transform:rotate(90deg);transition:transform var(--dur-panel) var(--ease)}
+.cm-fab.open .cm-btn svg.cm-arrow{transform:rotate(-90deg);transition-duration:var(--dur-in)}
+.cm-fab.open .cm-btn{transform:none;transition:background .2s,transform var(--dur-in) var(--ease)}
+.cm-btn:hover{background:var(--glass-hi)}
+.cm-fab.open .cm-btn{background:none}
+.cm-fab.open .cm-btn:hover{background:var(--glass-hi)}
+.cm-btn:hover svg.cm-ic{transform:scale(1.15)}
+.cm-eye{flex:none;width:36px;height:36px;margin-left:auto;border-radius:50%;display:grid;place-items:center;color:var(--t1);visibility:hidden;transition:background .2s}
+.cm-eye svg{width:20px;height:20px}
+.cm-eye:hover{background:var(--glass-hi)}
+.cm-fab.open .cm-eye{visibility:visible}
+/* closed pill: the whole pill is the hit area */
+.cm-fab:not(.open){cursor:pointer}
+.cm-fab:not(.open) .cm-head>:not(.cm-btn){pointer-events:none}
+.cm-fab:not(.open):hover .cm-btn{background:var(--glass-hi)}
+.cm-fab:not(.open):hover .cm-btn svg.cm-ic{transform:scale(1.15)}
+/* same glow as the green Inspect dot (no blink), always on top of the box corner */
+.cm-dot{--dot:var(--on);position:absolute;top:24px;right:24px;z-index:8;width:10px;height:10px;border-radius:50%;pointer-events:none}
+.cm-list{flex:1;min-height:0;display:flex;flex-direction:column;width:var(--cm-w)}
+/* content just fades in with the box (no per-line slide: keeps it light) */
+@keyframes cm-fade-in{from{opacity:0}to{opacity:1}}
+.cm-fab.open :is(.cm-title,.cm-eye,.cm-row,.cm-empty){animation:cm-fade-in var(--dur-in) var(--ease) .12s both}
+.cm-head{flex:none;width:var(--cm-w);display:flex;align-items:center;justify-content:flex-start;gap:4px;height:44px;padding:0 8px 0 0;font-size:13.5px;font-weight:700;--sep-inset:0}
+.cm-head::after{display:none}
+.cm-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0}
+.cm-body{flex:1;overflow-y:auto;padding:2px 8px 10px}
+.cm-row{position:relative;display:block;width:100%;padding:8px 30px 8px 10px;margin-top:2px;border-radius:12px;cursor:pointer;transition:background .15s}
+.cm-row:hover{background:var(--glass-sel)}
+.cm-row .kind{margin-bottom:3px}
+.cm-at{margin-left:6px;font-size:11.5px;color:var(--t3);vertical-align:1px}
+/* × on the row: shown on hover only, removes that line */
+.cm-rm{position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:var(--t3);font-size:15px;line-height:1;
+  opacity:0;transition:opacity .15s,background .15s,color .15s}
+.cm-row:hover .cm-rm{opacity:1}
+.cm-rm:hover{background:var(--err-bg);color:var(--err)}
+.cm-row p{font-size:12.5px;line-height:18px;color:var(--t2);white-space:pre-wrap;word-break:break-word;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cm-empty{padding:12px 8px;font-size:12.5px;color:var(--t3)}
+.pick{display:block;width:100%;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--glass-hi);font:11.5px/16px var(--mono);color:var(--t1);word-break:break-all}
+.pick:hover{background:var(--glass-sel)}
+.pick b{font:600 11px/16px var(--font);color:var(--t3);margin-right:6px}
+.kind.rule{background:rgba(255,159,10,.2);color:#ffb340}
+/* ============ TOAST (common): top-right, closes by itself. JS: toast(text, { kind, ms }) ============ */
+.toasts{position:fixed;top:20px;right:20px;z-index:100;width:min(340px,calc(100vw - 32px));pointer-events:none}
+.toast{position:absolute;top:0;right:0;width:100%;display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border-radius:14px;
+  background:var(--float);font-size:12.5px;line-height:18px;color:var(--t1);pointer-events:auto;animation:toast-in var(--dur-in) var(--ease) both}
+.toast::before{--dot:var(--err);content:"";flex:none;width:8px;height:8px;margin-top:5px;border-radius:50%}
+.toast.warn::before{--dot:var(--warn)}
+.toast.ok::before{--dot:var(--live)}
+.toast.out{animation:toast-out var(--dur-out) var(--ease) both}
+@keyframes toast-in{from{opacity:0;transform:translateX(calc(100% + 24px))}to{opacity:1;transform:none}}
+@keyframes toast-out{from{opacity:1;transform:none}to{opacity:0;transform:translateX(calc(100% + 24px))}}
+/* hover card of a note dot on the prototype: all lines of that component, with their kind */
+.gp-tip{position:fixed;z-index:62;max-width:280px;max-height:260px;overflow-y:auto;padding:8px 10px;border-radius:12px;background:var(--float);pointer-events:none;
+  animation:cm-fade-in .12s ease both}
+.gp-tip-row+.gp-tip-row{margin-top:7px;padding-top:7px;border-top:.5px solid var(--glass-line)}
+.gp-tip p{margin-top:3px;font-size:12.5px;line-height:18px;color:var(--t1);white-space:pre-wrap;word-break:break-word}
+/* clicked dot = the card stays (pinned) and its [comment] / [edit] lines can be edited */
+.gp-tip.pin{pointer-events:auto;width:280px;max-height:360px;padding:10px}
+.gp-tip-hint{margin-top:8px;font-size:11px;line-height:15px;color:var(--t3)}
+/* line editor (common): one [comment] / [edit] line, in the pinned card + the comment list. Enter = save, Esc = undo */
+textarea.ln-ed{display:block;width:100%;margin-top:3px;field-sizing:content;resize:none;min-height:24px;max-height:180px;padding:3px 6px;margin-left:-6px;
+  width:calc(100% + 6px);border:1px solid transparent;border-radius:8px;background:none;color:var(--t1);font:12.5px/18px var(--font);outline:none;
+  transition:background .15s,border-color .15s}
+textarea.ln-ed:hover{background:var(--glass-hi)}
+textarea.ln-ed:focus{background:var(--glass-hi);border-color:var(--accent);cursor:text}
+textarea.ln-ed.saved{animation:saved-glow 1s var(--ease) both}
+.cm-row textarea.ln-ed{color:var(--t2)}
+.cm-row textarea.ln-ed:focus{color:var(--t1)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.2c0-1.2 1-2.2 2.2-2.2h3.9c.6 0 1.1.2 1.5.6L12 7h6.8C20 7 21 8 21 9.2v8.6c0 1.2-1 2.2-2.2 2.2H5.2C4 20 3 19 3 17.8V7.2z" fill="currentColor" opacity=".35"/><path d="M3 10.2C3 9 4 8 5.2 8h13.6C20 8 21 9 21 10.2v7.6c0 1.2-1 2.2-2.2 2.2H5.2C4 20 3 19 3 17.8v-7.6z" fill="currentColor"/><path d="M12 11.5v5M9.8 13.6 12 11.4l2.2 2.2" stroke="#1c1c1e" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/></symbol>
+  <symbol id="i-folder-line" viewBox="0 0 24 24"><path d="M3.5 7.2c0-.9.8-1.7 1.7-1.7h3.9c.5 0 .9.2 1.2.5l1.4 1.5h7.1c.9 0 1.7.8 1.7 1.7v8.6c0 .9-.8 1.7-1.7 1.7H5.2c-.9 0-1.7-.8-1.7-1.7V7.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M8 9.5H6.7c-1 0-1.7.8-1.7 1.7v7.1c0 1 .8 1.7 1.7 1.7h10.6c1 0 1.7-.8 1.7-1.7v-7.1c0-1-.8-1.7-1.7-1.7H16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 3.8V14.5M8.6 11 12 14.6 15.4 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v11.3c0 .9-.8 1.7-1.7 1.7H6.5c-.9 0-1.7-.8-1.7-1.7V5.2c0-.9.8-1.7 1.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13.5 3.5v4h4M8.5 13h6M8.5 16h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-setting" viewBox="0 0 24 24"><path d="M10.3 3h3.4l.5 2.4c.6.2 1.1.5 1.6.9l2.3-.8 1.7 2.9-1.8 1.6c.1.6.1 1.3 0 1.9l1.8 1.6-1.7 2.9-2.3-.8c-.5.4-1 .7-1.6.9l-.5 2.4h-3.4l-.5-2.4c-.6-.2-1.1-.5-1.6-.9l-2.3.8-1.7-2.9 1.8-1.6a6 6 0 0 1 0-1.9L4.2 8.4l1.7-2.9 2.3.8c.5-.4 1-.7 1.6-.9L10.3 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.25" fill="currentColor"/></symbol>
+  <symbol id="i-contact" viewBox="0 0 24 24"><path d="M6.6 3.8 9 3.5l1.6 4.1-2 1.4a11 11 0 0 0 6.4 6.4l1.4-2 4.1 1.6-.3 2.4c-.1.9-.9 1.6-1.8 1.6C10.6 19 5 13.4 5 5.6c0-.9.7-1.7 1.6-1.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6.5 3.5v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-inspect" viewBox="0 0 24 24"><path d="M10 20H6.2C5 20 4 19 4 17.8V6.2C4 5 5 4 6.2 4h11.6C19 4 20 5 20 6.2V10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="2.6 2.6"/><path d="m12.5 12.5 8 2.9-3.4 1.4-1.4 3.4-3.2-7.7z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.8c0-.7.6-1.3 1.3-1.3h2.4c.7 0 1.3.6 1.3 1.3v1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="m6.3 6.5.9 12.3c.1.9.8 1.7 1.8 1.7h6c1 0 1.7-.8 1.8-1.7l.9-12.3M10 10.5v6M14 10.5v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><path d="M5.5 4h10.3L20 8.2v10.3c0 .8-.7 1.5-1.5 1.5h-13c-.8 0-1.5-.7-1.5-1.5v-13C4 4.7 4.7 4 5.5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 4v4.2h7V4M7.5 20v-5.5h9V20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M5.2 4.5h13.6c1 0 1.7.8 1.7 1.7v9c0 1-.8 1.7-1.7 1.7H11l-4.6 3.4c-.4.3-.9 0-.9-.4v-3H5.2c-1 0-1.7-.8-1.7-1.7v-9c0-1 .8-1.7 1.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 9.5h8M8 12.8h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4.5 19.5 1-4.2L15.8 5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5l-4.2 1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m13.8 7 3.2 3.2" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5c1.6 0 3 .5 4.2 1.1M21.5 12S18 18.5 12 18.5c-1.6 0-3-.5-4.2-1.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-chevron"viewBox="0 0 16 16"><path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="win">
+  <!-- data-tool = left out of exported files (see Download (as HTML) in the script). Exported rail keeps only Inspect. -->
+  <div class="rail-wrap">
+    <div class="rail glass">
+      <button class="ri" id="btnUpload" aria-haspopup="menu" aria-expanded="false" data-t-aria-label="rail.upload">
+        <svg><use href="#i-folder"/></svg><span class="ri-label" data-t="rail.upload"></span>
+      </button>
+      <button class="ri" id="btnExport" disabled data-t-aria-label="rail.export" data-t-title="rail.export.tip">
+        <svg><use href="#i-export"/></svg><span class="ri-label" data-t="rail.export"></span>
+      </button>
+      <button class="ri" id="btnInspect" disabled aria-pressed="false" data-t-aria-label="rail.inspect" data-t-title="rail.inspect.tip">
+        <svg><use href="#i-inspect"/></svg><span class="ri-label" data-t="rail.inspect"></span>
+      </button>
+      <!-- UI only, not wired to any feature -->
+      <span class="ri fake" aria-hidden="true"><svg><use href="#i-search"/></svg><span class="ri-label" data-t="rail.search"></span></span>
+      <span class="ri fake" aria-hidden="true"><svg><use href="#i-setting"/></svg><span class="ri-label" data-t="rail.setting"></span></span>
+      <span class="ri fake" aria-hidden="true"><svg><use href="#i-about"/></svg><span class="ri-label" data-t="rail.about"></span></span>
+      <span class="ri fake" aria-hidden="true"><svg><use href="#i-contact"/></svg><span class="ri-label" data-t="rail.contact"></span></span>
+    </div>
+    <!-- sibling of .rail, not child: nested backdrop-filter would not blur what is behind the menu -->
+    <div class="menu glass fx-left" id="uploadMenu" role="menu" data-tool>
+      <button role="menuitem" id="btnFolder"><svg><use href="#i-folder-line"/></svg><span data-t="menu.folder"></span></button>
+      <button role="menuitem" id="btnFile"><svg><use href="#i-file"/></svg><span data-t="menu.file"></span></button>
+    </div>
+  </div>
+
+  <div class="shell glass">
+   <!-- logo = assets/logo.png (replace that file to change it; crop it tight to the wordmark). Click = reload page, like F5. -->
+   <button class="brand" id="btnBrand" data-t-title="brand.tip" data-t-aria-label="brand.aria"><img src="assets/logo.png" data-t-alt="brand.name" alt=""></button>
+   <div class="shell-body">
+  <div class="nav-col" id="navCol">
+    <aside class="nav panel">
+      <div class="nav-scroll" id="navBody"></div>
+      <div class="nav-foot sep-t">
+        <button class="reset" id="btnReset" disabled data-t-aria-label="nav.reset"><svg><use href="#i-reset"/></svg><span data-t="nav.reset"></span></button>
+      </div>
+    </aside>
+    <div class="copyright" data-t="nav.copyright"></div>
+    <div class="resizer" id="resizer" data-t-title="nav.resize.tip"></div>
+  </div>
+
+  <div class="stage-wrap">
+    <main class="stage panel" id="stage"></main>
+    <!-- actions (tool only): Save (saveSource) + Import .md, bottom-right; shown once a prototype is loaded (renderActions) -->
+    <div class="act-fab glass fx-right" id="actFab" hidden data-tool>
+      <button class="act-btn" id="btnSave" disabled data-t-aria-label="save.btn" data-t-title="save.tip">
+        <svg><use href="#i-disk"/></svg><span class="act-spin"></span><span class="act-lbl" data-t="save.btn"></span><span class="fab-badge" id="saveBadge"></span>
+      </button>
+      <button class="act-btn" id="btnMdIn" data-t-aria-label="foot.md.in" data-t-title="foot.md.in.tip">
+        <span class="act-lbl" data-t="import.btn"></span><svg><use href="#i-file"/></svg>
+      </button>
+    </div>
+    <!-- comment list (tool + exported file): all [comment] / [edit] lines; renderCmFab in the core script -->
+    <!-- ONE glass box: slim pill (button only) → grows left + down into a rectangle that holds the list -->
+    <div class="cm-fab glass" id="cmFab" hidden>
+      <div class="cm-head sep-b">
+        <button class="cm-btn" id="btnCm" aria-haspopup="dialog" aria-expanded="false" data-t-aria-label="cm.tip" data-t-title="cm.tip">
+          <svg class="cm-arrow"><use href="#i-chevron"/></svg><svg class="cm-ic"><use href="#i-comment"/></svg>
+        </button><span class="cm-title" id="cmTitle"></span>
+        <button class="cm-eye" id="btnEye" aria-pressed="true" data-t-aria-label="cm.eye" data-t-title="cm.eye"><svg><use id="eyeUse" href="#i-eye-off"/></svg></button>
+      </div>
+      <div class="cm-list" id="cmList" inert>
+        <div class="cm-body" id="cmBody"></div>
+      </div>
+    </div>
+    <!-- sibling of the box (not inside): the box clips its content, the dot must sit over its corner -->
+    <span class="cm-dot" id="cmDot" hidden></span>
+  </div>
+   </div><!-- /shell-body -->
+  </div><!-- /shell -->
+
+  <aside class="insp glass" id="insp" data-t-aria-label="insp.title">
+    <div class="insp-head sep-b"><h2><span data-t="insp.title"></span><span class="live-dot" id="inspMode" data-t-title="insp.mode.tip" hidden></span></h2><button class="insp-x" id="btnInspClose" data-t-title="insp.close" data-t-aria-label="insp.close">×</button></div>
+    <div class="insp-body" id="inspBody"></div>
+    <div class="insp-foot sep-t" id="inspFoot" data-tool></div>
+  </aside>
+</div>
+
+<!-- right-click menu + text popover: openCtxMenu / openPop in the core script. Sửa chữ + Xóa = tool only (data-tool). -->
+<div class="ctx glass fx-down" id="ctxMenu" role="menu" hidden>
+  <button role="menuitem" data-act="edit" data-t-title="ctx.edit" data-t-aria-label="ctx.edit" data-tool><svg><use href="#i-pencil"/></svg></button>
+  <button role="menuitem" data-act="cm" data-t-title="ctx.comment" data-t-aria-label="ctx.comment"><svg><use href="#i-comment"/></svg></button>
+  <button role="menuitem" data-act="del" class="del" data-t-title="del.tip" data-t-aria-label="del.tip" data-tool><svg><use href="#i-trash"/></svg></button>
+  <p class="ctx-why" id="ctxWhy" hidden></p>
+</div>
+<div class="pop glass fx-down" id="gpPop" hidden>
+  <div class="pop-lbl" id="popLbl"></div>
+  <div class="pop-box">
+    <textarea id="popIn" rows="1" spellcheck="false"></textarea>
+    <button class="pop-ok" id="btnPopOk" data-t-title="pop.ok" data-t-aria-label="pop.ok"><svg><use href="#i-check"/></svg></button>
+  </div>
+</div>
+<div class="gp-tip glass" id="gpTip" hidden></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<input type="file" id="inFolder" webkitdirectory hidden data-tool>
+<input type="file" id="inFile" accept=".html,.htm" hidden data-tool>
+<input type="file" id="inMd" accept=".md,.markdown,.txt" hidden data-tool>
+
+<!-- Viewer core: everything an exported file also needs. Tool-only code goes in #genpro-tool below. -->
+<script id="genpro-core">
+'use strict';
+/* Exported file: its own source, taken before anything changes the page (nothing follows this script in an exported
+   file, so the snapshot is the whole file). Its Download writes a copy of it with the notes now on screen. */
+const SHARE_SRC = document.getElementById('genpro-share') ? '<!doctype html>\n' + document.documentElement.outerHTML : '';
+
+/* ============================================================
+   Device registry. Add "web" later as a new entry + frame class;
+   nothing else in the viewer needs to change.
+   ============================================================ */
+const DEVICES = {
+  mobile: { labelKey: 'device.mobile', width: 393, height: 852, frame: 'frame-phone', bezel: 12 },
+};
+const DEFAULT_DEVICE = 'mobile';
+
+/* ---------- app state ---------- */
+const V = {
+  proto: null,      // { name, html, manifest, docTitle, missing[], warnings[], src? }
+  blobs: [],        // object URLs to revoke on next load
+  toggles: {},      // id -> boolean
+  activeScenario: null,
+  inspect: false,   // Inspect panel open. View mode: the app works, the panel follows the mouse
+  edit: false,      // Edit mode (Ctrl+E, implies inspect): clicks pick components, the app does not react
+  inspDetails: false, // Inspect panel: "Details" (ID, owner, tag, size) collapsed by default
+  notes: new Map(), // data-gp -> note (markdown text), from the prototype's #proto-notes block
+  metaOpen: false,  // prototype info (intent, device, source, note) collapsed by default
+  navShown: {},     // what the last renderNav showed open (slide only what just opened)
+  dir: null,        // tool: handle of the prototype folder (Save writes index.html into it), null = none
+  notesSaved: new Map(), // tool: notes as of the last load / save = baseline for the unsaved count
+  msg: null,        // tool: result of the last action (Import, text edit, delete, undo), shown in the panel footer
+  reselect: null,   // data-gp to select again once the reloaded prototype shows it (after a code edit)
+  error: null,
+  loading: false,   // false | status text shown in the stage pill
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const errText = (err) => String(err && err.message ? err.message : err);
+const protoTitle = () => V.proto.manifest?.title || V.proto.docTitle || V.proto.name;
+
+/* ---------- UI texts: every word the tool shows comes from assets/texts.js (window.GENPRO_TEXTS) ----------
+   t('key', {n: 3}) fills {n}. Unknown key -> the key itself, so a typo is visible on screen and nothing breaks.
+   tCode(): same, but returns HTML with every filled value in <code> (formatting stays in code, not in texts.js).
+   Static markup: data-t="key" = element text; data-t-<attr>="key" = that attribute (title, aria-label, alt...). */
+const t = (key, vars) => {
+  const s = (window.GENPRO_TEXTS || {})[key];
+  return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m)) : key;
+};
+const tCode = (key, vars) => esc(t(key)).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? `<code>${esc(vars[k])}</code>` : m));
+function applyStaticTexts() {
+  document.querySelectorAll('*').forEach((el) => {
+    [...el.attributes].forEach((a) => {
+      if (a.name === 'data-t') el.textContent = t(a.value);
+      else if (a.name.startsWith('data-t-')) el.setAttribute(a.name.slice(7), t(a.value));
+    });
+  });
+}
+applyStaticTexts();
+/* ".a.b" from an element's class list (first max classes; all when max is omitted). */
+const clsOf = (el, max) => (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).slice(0, max).map((c) => '.' + c).join('');
+
+
+/* ---------- Resizable nav (clamped to --nav-min..--nav-max) ---------- */
+(function initResizer() {
+  const root = document.documentElement;
+  const css = getComputedStyle(root);
+  const MIN = parseFloat(css.getPropertyValue('--nav-min'));
+  const MAX = parseFloat(css.getPropertyValue('--nav-max'));
+  const clamp = (w) => Math.min(MAX, Math.max(MIN, w));
+  const KEY = 'genpro.navWidth';
+  try { const saved = parseFloat(localStorage.getItem(KEY)); if (saved) root.style.setProperty('--nav-w', clamp(saved) + 'px'); } catch (_) {}
+
+  // Window-level listeners (not pointer capture): the drag keeps working when the cursor
+  // passes over the stage; the iframe is made click-through while resizing (body.resizing).
+  const handle = $('resizer');
+  let startX = 0, startW = 0;
+  const move = (e) => {
+    e.preventDefault();
+    root.style.setProperty('--nav-w', clamp(startW + e.clientX - startX) + 'px');
+  };
+  const end = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    handle.classList.remove('active');
+    document.body.classList.remove('resizing');
+    try { localStorage.setItem(KEY, String(Math.round($('navCol').getBoundingClientRect().width))); } catch (_) {}
+  };
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    startX = e.clientX;
+    startW = $('navCol').getBoundingClientRect().width;
+    handle.classList.add('active');
+    document.body.classList.add('resizing');
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  });
+  handle.addEventListener('dblclick', () => { root.style.removeProperty('--nav-w'); try { localStorage.removeItem(KEY); } catch (_) {} });
+})();
+$('btnReset').onclick = () => resetPrototype();
+$('btnBrand').onclick = () => location.reload(); // same as F5
+
+function defaultToggles(manifest) {
+  const t = {};
+  (manifest?.toggles || []).forEach((g) => { t[g.id] = !!g.default; });
+  return t;
+}
+
+
+/* ============================================================
+   Bridge: viewer -> prototype (postMessage). See CONTRACT.md
+   ============================================================ */
+function send(msg) {
+  const frame = document.querySelector('#stage iframe');
+  if (frame && frame.contentWindow) frame.contentWindow.postMessage({ proto: 'viewer', ...msg }, '*');
+}
+function sendAllToggles() {
+  Object.entries(V.toggles).forEach(([id, value]) => send({ type: 'toggle', id, value }));
+}
+/* Prev / next arrows on the stage. Nothing selected yet: next = first, prev disabled. No wrap-around. */
+function scenarioIndex() {
+  const list = V.proto?.manifest?.scenarios || [];
+  return { list, i: list.findIndex((s) => s.id === V.activeScenario) };
+}
+function stepScenario(dir) {
+  const { list, i } = scenarioIndex();
+  const j = i < 0 ? (dir > 0 ? 0 : -1) : i + dir;
+  if (j >= 0 && j < list.length) goScenario(list[j].id);
+}
+function updateScNav() {
+  if (!$('scPrev')) return;
+  const { list, i } = scenarioIndex();
+  $('scPrev').disabled = i <= 0;
+  $('scNext').disabled = i >= list.length - 1;
+}
+function goScenario(id) {
+  V.activeScenario = id;
+  send({ type: 'go', id });
+  updateScNav();
+  renderNav();
+}
+function setToggle(id) {
+  V.toggles[id] = !V.toggles[id];
+  send({ type: 'toggle', id, value: V.toggles[id] });
+  renderNav();
+}
+function resetPrototype() {
+  if (!V.proto) return;
+  V.toggles = defaultToggles(V.proto.manifest);
+  V.activeScenario = null;
+  renderNav();
+  mountFrame(); // fresh iframe = fresh prototype state
+}
+
+/* ============================================================
+   Inspect: right panel with the component under the mouse.
+   - View (button): the app works; hovering a data-gp component shows it in the panel.
+   - Edit (Ctrl+E): clicks pick any element instead of driving the app. Esc / Ctrl+E = back to View.
+   - Exported file: Inspect on = Edit-style picking, read-only panel, Comment only.
+   srcdoc = same origin → the prototype DOM is read directly. Overlays are custom tags under <html>
+   (not <body>): the prototype's CSS / re-renders cannot touch them.
+   ============================================================ */
+const GP_ATTR = 'data-gp';
+const GP_ANY = '[' + GP_ATTR + ']';
+const gpSel = (id) => '[' + GP_ATTR + '="' + CSS.escape(id) + '"]';
+const IS_SHARE = !!document.getElementById('genpro-share'); // exported file: no editing
+const INS = { win: null, doc: null, hover: null, sel: null, selGp: null, spot: null, ui: null, raf: 0 };
+/* Forget the frame-bound state (hover, selection, overlay); keepDoc = same document. */
+function insReset(keepDoc) {
+  if (!keepDoc) INS.win = INS.doc = INS.ui = null;
+  INS.hover = INS.sel = INS.selGp = null;
+}
+/* Inspect cursor: green arrowhead, white outline (multiplayer-cursor style), 32px, hotspot = tip. */
+const INS_CURSOR = 'url("data:image/svg+xml,' +
+  "%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E" +
+  "%3Cfilter id='s' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeDropShadow dy='1' stdDeviation='1' flood-opacity='.4'/%3E%3C/filter%3E" +
+  "%3Cg filter='url(%23s)' stroke-linejoin='round'%3E" +
+  "%3Cpath d='M7 6 25 15 15.6 17.4 12 26.6z' fill='%23fff' stroke='%23fff' stroke-width='6'/%3E" +
+  "%3Cpath d='M7 6 25 15 15.6 17.4 12 26.6z' fill='%231a9a46' stroke='%231a9a46' stroke-width='3'/%3E" +
+  '%3C/g%3E%3C/svg%3E") 5 4, crosshair';
+const INS_CSS = [
+  'html.gp-edit,html.gp-edit *{cursor:' + INS_CURSOR + '!important}',
+  'gp-hover,gp-sel,gp-tag{position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;display:none;margin:0;padding:0}',
+  'gp-hover{background:rgba(100,181,255,.16);outline:1.5px solid #64b5ff;border-radius:2px}',
+  'gp-sel{outline:2px solid #0a84ff;box-shadow:0 0 0 4px rgba(10,132,255,.22);border-radius:2px}',
+  'gp-sel.thin{outline:1px solid #64b5ff;box-shadow:none}',
+  // note dot (glowing): orange = rules only, blue = has a comment / edit. Hover = card with the note lines (gpTip in the viewer), click = select its component
+  'gp-dot{position:fixed;z-index:2147483646;display:none;box-sizing:border-box;margin:0;padding:0;width:10px;height:10px;border-radius:50%;cursor:pointer;background:#ff9f0a;box-shadow:0 0 0 1.5px #fff,0 0 7px 2px rgba(255,159,10,.85);transition:transform .2s cubic-bezier(.3,1.4,.6,1)}',
+  'gp-dot[data-cm]{background:#0a84ff;box-shadow:0 0 0 1.5px #fff,0 0 7px 2px rgba(10,132,255,.85)}',
+  'gp-dot:hover{transform:scale(1.4)}',
+  'gp-tag{max-width:92vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px;border-radius:5px;background:#0a84ff;color:#fff;font:600 11px/16px ui-monospace,Consolas,monospace}',
+].join('');
+
+function describe(el) {
+  const gp = el.getAttribute(GP_ATTR);
+  return gp || el.tagName.toLowerCase() + clsOf(el, 2);
+}
+
+/* Plain text = only text nodes inside (no child elements) and not blank. */
+function pureText(el) {
+  const kids = [...el.childNodes].filter((n) => n.nodeType !== 8);
+  if (!kids.length || kids.some((n) => n.nodeType !== 3)) return null;
+  const t = el.textContent.trim();
+  return t || null;
+}
+
+/* ---------- Notes: stored in the prototype's #proto-notes block (format: CONTRACT.md) ----------
+   Only "### <data-gp>" headings carry an id; "#" / "##" are grouping, ignored when reading. */
+function parseNotes(md) {
+  const notes = new Map();
+  let id = null, buf = [];
+  const flush = () => { if (id) { const b = buf.join('\n').trim(); if (b) notes.set(id, b); } buf = []; };
+  String(md || '').replace(/\r\n?/g, '\n').split('\n').forEach((line) => {
+    const h = /^(#{1,3})\s+(.*?)\s*$/.exec(line);
+    if (h) { flush(); id = h[1] === '###' ? h[2] : null; } else if (id) buf.push(line);
+  });
+  flush();
+  return notes;
+}
+/* Notes of a prototype HTML source. The block stores "<" + "\/script" escaped (see writeNotesBlock). */
+function readNotes(html) {
+  const el = new DOMParser().parseFromString(html, 'text/html').getElementById('proto-notes');
+  return parseNotes(el ? el.textContent.replace(/<\\\/script/gi, '<' + '/script') : '');
+}
+/* A note = list of items, one "- " bullet each (next lines indented 2 spaces). No bullets = 1 item. */
+function noteItems(body) {
+  const items = [];
+  String(body || '').split('\n').forEach((line) => {
+    const m = /^[-*]\s+(.*)$/.exec(line);
+    if (m || !items.length) items.push(m ? m[1] : line);
+    else items[items.length - 1] += '\n' + line.replace(/^ {1,2}/, '');
+  });
+  return items.map((s) => s.trim()).filter(Boolean);
+}
+function noteBody(items) {
+  return items.map((s) => s.replace(/\r\n?/g, '\n').trim()).filter(Boolean).map((s) => '- ' + s.replace(/\n/g, '\n  ')).join('\n');
+}
+function setNote(id, text) {
+  const t = String(text).trim();
+  if (t) V.notes.set(id, t); else V.notes.delete(id);
+  if (typeof renderInspFoot === 'function') renderInspFoot(); // tool only (absent in exported files)
+  saveShareNotes();
+  renderCmFab();
+}
+/* Item kind prefix: [rule] = spec rule (panel Description) · [comment] = change request · [edit] = text change
+   the tool could not write itself. No prefix = rule. Optional anchor: [comment @"Mở"#2] · [comment @pos(4/2)]. */
+const KINDS = ['rule', 'comment', 'edit'];
+const ITEM_RE = /^\[(rule|comment|edit)(?:\s+@(?:("(?:[^"\\]|\\.)*")(?:#(\d+))?|pos\((\d+(?:\/\d+)*)\)))?\]\s*/i;
+function parseItem(s) {
+  const m = ITEM_RE.exec(s);
+  if (!m) return { kind: 'rule', text: s, at: null };
+  let at = null;
+  if (m[2]) { try { at = { text: JSON.parse(m[2]), n: m[3] ? +m[3] : 1 }; } catch (_) { at = null; } }
+  else if (m[4]) at = { pos: m[4].split('/').map(Number) };
+  return { kind: m[1].toLowerCase(), text: s.slice(m[0].length), at };
+}
+function anchorStr(at) {
+  if (!at) return '';
+  if (at.text != null) return ' @' + JSON.stringify(at.text) + (at.n > 1 ? '#' + at.n : '');
+  return ' @pos(' + at.pos.join('/') + ')';
+}
+const itemStr = (p) => '[' + p.kind + anchorStr(p.at) + '] ' + String(p.text).replace(/\r\n?/g, '\n').trim();
+const noteParts = (id) => noteItems(V.notes.get(id)).map(parseItem);
+function setNoteItems(id, items) {
+  setNote(id, noteBody(items.filter((p) => KINDS.includes(p.kind) && String(p.text).trim()).map(itemStr)));
+}
+/* Note key of an element: its own data-gp, else the nearest ancestor's. */
+function noteKey(el) {
+  if (!el) return null;
+  const gp = el.getAttribute(GP_ATTR);
+  if (gp) return gp;
+  const owner = el.parentElement && el.parentElement.closest(GP_ANY);
+  return owner ? owner.getAttribute(GP_ATTR) : null;
+}
+
+/* ---------- Anchor: an element without data-gp, inside the nearest component ----------
+   @"text"#n = n-th element showing exactly that text · @pos(4/2) = 4th child, then its 2nd child.
+   Not found any more → the line falls back to the whole component. */
+const ANCHOR_MAX = 80; // longer text = not a good handle → position instead
+const normText = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+const isShown = (e) => { const r = e.getBoundingClientRect(); return !!(r.width || r.height); };
+/* Innermost elements inside owner showing exactly text s (a wrapper whose child shows the same text is skipped). */
+function textHits(owner, s) {
+  return [...owner.querySelectorAll('*')].filter((e) => normText(e) === s && ![...e.children].some((c) => normText(c) === s));
+}
+function makeAnchor(el, owner) {
+  if (!el || !owner || el === owner || !owner.contains(el)) return null;
+  const s = normText(el);
+  if (s && s.length <= ANCHOR_MAX) {
+    const hits = textHits(owner, s);
+    let leaf = el; // el may only wrap the element that shows the text
+    while (!hits.includes(leaf)) { const c = [...leaf.children].find((k) => normText(k) === s); if (!c) break; leaf = c; }
+    const i = hits.indexOf(leaf);
+    if (i >= 0) return { text: s, n: i + 1 };
+  }
+  const pos = [];
+  for (let e = el; e !== owner; e = e.parentElement) pos.unshift([...e.parentElement.children].indexOf(e) + 1);
+  return { pos };
+}
+function resolveAnchor(owner, at) {
+  if (!at || !owner) return null;
+  if (at.text != null) return textHits(owner, at.text)[(at.n || 1) - 1] || null;
+  let e = owner;
+  for (const i of at.pos) e = e && e.children[i - 1];
+  return e || null;
+}
+/* The element a note line points at on the current screen: anchored element (shown) → else the first shown component. */
+function lineTarget(id, at) {
+  const owners = INS.doc ? [...INS.doc.querySelectorAll(gpSel(id))] : [];
+  if (at) for (const o of owners) { const h = resolveAnchor(o, at); if (h && isShown(h)) return h; }
+  return owners.find(isShown) || null;
+}
+
+function addComment(key, text, at) {
+  const s = String(text).replace(/\r\n?/g, '\n').trim();
+  if (!key || !s) return false;
+  setNoteItems(key, [...noteParts(key), { kind: 'comment', text: s, at: at || null }]);
+  renderInspect();
+  return true;
+}
+const screenOf = (id) => (id.includes('.') ? id.slice(0, id.indexOf('.')) : id); // data-gp part before the first "."; no "." = a screen root
+
+/* The #proto-notes / .md text of a set of notes (same format both ways). */
+function serializeNotes(notes, title) {
+  const groups = new Map();
+  [...notes.keys()].sort().forEach((id) => {
+    const scr = screenOf(id);
+    if (!groups.has(scr)) groups.set(scr, []);
+    groups.get(scr).push(id);
+  });
+  let md = '# Notes — ' + title + '\n';
+  groups.forEach((ids, scr) => {
+    md += '\n## ' + scr + '\n';
+    ids.forEach((id) => { md += '\n### ' + id + '\n' + notes.get(id) + '\n'; });
+  });
+  return md;
+}
+
+const NOTES_RE = /(<script\b[^>]*\bid\s*=\s*["']?proto-notes["']?[^>]*>)([\s\S]*?)(<\/script\s*>)/i;
+/* Source with its #proto-notes block set to notes (replaced, else inserted before </head>). Used by Save
+   + the exported file's Download. A closing script tag in a note is escaped; never write it literally in this JS. */
+function writeNotesBlock(source, notes, title) {
+  const has = NOTES_RE.test(source);
+  if (!notes.size && !has) return source;
+  const body = '\n' + serializeNotes(notes, title).replace(/<\/script/gi, '<\\/script') + '\n';
+  if (has) return source.replace(NOTES_RE, (m, open, old, close) => open + body + close);
+  const block = '<script type="text/markdown" id="proto-notes">' + body + '<\/script>\n';
+  const i = source.search(/<\/head\s*>/i);
+  return i >= 0 ? source.slice(0, i) + block + source.slice(i) : source + '\n' + block;
+}
+
+/* Save a text file through the browser's download. */
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: (type || 'text/html') + ';charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+const fileBase = () => protoTitle().replace(/\.html?$/i, '').replace(/[\\/:*?"<>|]+/g, '-').trim();
+
+/* Exported file: viewer comments kept in localStorage (survive F5), while the file's own notes are unchanged. */
+const SHARE_KEY = 'genpro.share.notes:' + location.pathname;
+let shareBase = '';
+function saveShareNotes() {
+  if (!IS_SHARE || !V.proto) return;
+  try { localStorage.setItem(SHARE_KEY, JSON.stringify({ base: shareBase, md: serializeNotes(V.notes, protoTitle()) })); } catch (_) {}
+}
+function loadShareNotes() {
+  shareBase = serializeNotes(V.notes, protoTitle());
+  try {
+    const s = JSON.parse(localStorage.getItem(SHARE_KEY) || 'null');
+    if (s && s.base === shareBase && typeof s.md === 'string') V.notes = parseNotes(s.md);
+  } catch (_) {}
+}
+
+/* Open / close the panel (View mode). Closing also leaves Edit and drops the selection. */
+function setInspect(on) {
+  on = !!on && !!V.proto;
+  if (on === V.inspect) return;
+  V.inspect = on;
+  // exported file: Inspect on (button / Ctrl+E) = same picking as the tool's Edit mode: the exact element under the
+  // mouse (small spans too), click selects it; the prototype does not react until Inspect is off again
+  if (on && IS_SHARE) V.edit = true;
+  if (!on) { V.edit = false; insReset(true); insClear(); closeCtxMenu(); closePop(); }
+  syncFrameMode();
+  renderInspect();
+  if (on) setEye(true); // opening Inspect = dots on; closing leaves the eye as it is
+  else if (dotsOn()) insStart(); // panel closed but dots on / comment list open: keep the dots
+}
+
+/* Enter / leave Edit. Entering opens the panel; leaving keeps the panel and the selection. */
+function setEdit(on) {
+  on = !!on && !!V.proto;
+  if (on === V.edit) return;
+  if (on && !V.inspect) setInspect(true);
+  if (!on) { closeCtxMenu(); closePop(); }
+  V.edit = on;
+  INS.hover = null;
+  syncFrameMode();
+  renderInspect();
+  if (on) setEye(true); // entering Edit (Ctrl+E) = dots on; leaving leaves the eye as it is
+}
+
+/* Green inspect cursor = Edit mode (tool and exported file). */
+function syncFrameMode() {
+  if (INS.doc && INS.doc.documentElement) INS.doc.documentElement.classList.toggle('gp-edit', !!V.edit);
+}
+
+function select(el) {
+  INS.sel = el || null;
+  INS.selGp = el ? el.getAttribute(GP_ATTR) : null;
+  if (el) V.reselect = null;
+  renderInspect();
+}
+
+function onInspectKey(e) {
+  // Esc in a line editor = undo the typing only; then Esc again = close the pinned card. Nothing else reacts.
+  if (e.key === 'Escape' && (e.target.matches?.('textarea.ln-ed') || TIP.el)) {
+    e.preventDefault();
+    e.stopPropagation();
+    const b = e.target;
+    if (b.matches?.('textarea.ln-ed')) { b.value = b.dataset.old; b.blur(); } else hideTip(true);
+    return;
+  }
+  if (e.key === 'Escape' && !$('gpPop').hidden) { // the popover goes first, Edit mode stays
+    e.preventDefault();
+    e.stopPropagation();
+    closePop();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyE') {
+    if (!V.proto) return; // nothing to inspect: leave the browser shortcut alone
+    e.preventDefault();
+    e.stopPropagation();
+    setEdit(!V.edit); // tool and exported file alike: leaving Edit keeps the panel open
+  } else if (e.key === 'Escape' && V.edit) {
+    e.preventDefault();
+    setEdit(false);
+  }
+}
+window.addEventListener('keydown', onInspectKey, true);
+$('btnInspect').onclick = () => setInspect(!V.inspect);
+$('btnInspClose').onclick = () => setInspect(false);
+
+/* Called on every iframe load. Keys pressed inside the prototype do not reach the
+   viewer window, so the shortcut is bound inside the frame too. */
+function attachFrame(frame) {
+  let win, doc;
+  try { win = frame.contentWindow; doc = frame.contentDocument; } catch (_) { return; }
+  if (!win || !doc) return;
+  insReset();
+  INS.win = win;
+  INS.doc = doc;
+  win.addEventListener('keydown', onInspectKey, true);
+  if (typeof onToolKey === 'function') win.addEventListener('keydown', onToolKey, true); // tool only: Delete, Ctrl+Z
+  // Edit mode only: clicks pick a component instead of driving the app.
+  const block = (e) => {
+    if (!V.edit) return false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return true;
+  };
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'auxclick', 'touchstart', 'touchend', 'submit']
+    .forEach((t) => win.addEventListener(t, block, { capture: true, passive: false }));
+  win.addEventListener('click', (e) => {
+    const owner = dotOwner(e.target);
+    if (owner) { // a note dot is not part of the prototype: click = pin its card (lines editable there)
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pinTip(e.target);
+      if (V.inspect) select(owner);
+      return;
+    }
+    if (block(e)) select(e.target.nodeType === 1 ? e.target : null);
+  }, true);
+  win.addEventListener('pointerover', (e) => { if (dotOwner(e.target)) showTip(e.target); }, true);
+  win.addEventListener('pointerout', (e) => { if (dotOwner(e.target)) hideTip(); }, true);
+  // Right-click = select + small menu. Tool: Edit mode only (Sửa chữ, Comment, Xóa).
+  // Exported file: while the panel is open (Comment only), on the nearest component with data-gp.
+  // Otherwise the browser's own menu.
+  win.addEventListener('contextmenu', (e) => {
+    if (!ctxAllowed()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    // exact element (also in exported files): a comment on it is anchored inside its component (see Anchor)
+    const el = dotOwner(e.target) || (e.target.nodeType === 1 ? e.target : null);
+    select(el);
+    const p = frameToViewer(e.clientX, e.clientY);
+    if (p) openCtxMenu(el, p.x, p.y);
+  }, true);
+  closeCtxMenu();
+  hideTip(true);
+  win.addEventListener('scroll', () => { closeCtxMenu(); hideTip(true); }, true);
+  win.addEventListener('pointermove', (e) => {
+    if (!V.inspect) return;
+    const t = dotOwner(e.target) || (e.target.nodeType === 1 ? e.target : null);
+    if (V.edit) { INS.hover = t; return; }
+    // View: follow the nearest component with data-gp; elsewhere keep the last one.
+    const c = t && t.closest(GP_ANY);
+    if (c && c !== INS.sel) select(c);
+  }, true);
+  doc.addEventListener('mouseout', (e) => { if (!e.relatedTarget) INS.hover = null; });
+  syncFrameMode();
+  renderInspect();
+  if (dotsOn()) insStart();
+}
+
+function insUi() {
+  const ui = INS.ui;
+  if (ui && ui.style.isConnected && ui.hover.isConnected && ui.sel.isConnected && ui.tag.isConnected) return ui;
+  insClear();
+  const mk = (tag) => { const el = INS.doc.createElement(tag); INS.doc.documentElement.append(el); return el; };
+  INS.ui = { style: mk('style'), hover: mk('gp-hover'), sel: mk('gp-sel'), tag: mk('gp-tag'), dots: [] };
+  INS.ui.style.textContent = INS_CSS;
+  return INS.ui;
+}
+
+function insClear() {
+  const ui = INS.ui;
+  if (ui) [ui.style, ui.hover, ui.sel, ui.tag, ...ui.dots].forEach((el) => el.remove());
+  INS.ui = null;
+  hideTip(true);
+}
+
+/* Overlay loop runs while the panel is open, the comment list is open, or the note dots are on (eye, default on). */
+const dotsOn = () => !!(V.inspect || CM.open || CM.eye); // CM: comment list state, declared below (read at run time only)
+/* The element a note dot sits on (null when t is not a dot). */
+function dotOwner(t) {
+  return t && t.nodeType === 1 && t.tagName === 'GP-DOT' && t.style.display !== 'none' ? t._gpEl || null : null;
+}
+
+/* Where note lines show on screen: [element, lines][]. Anchored → its element; else every shown component. */
+function noteSpots() {
+  const spots = new Map();
+  const add = (el, p) => { if (!spots.has(el)) spots.set(el, []); spots.get(el).push(p); };
+  V.notes.forEach((_, id) => {
+    const owners = [...INS.doc.querySelectorAll(gpSel(id))].filter(isShown);
+    if (!owners.length) return;
+    noteParts(id).forEach((p, idx) => {
+      p = { ...p, id, idx }; // where the line lives, so the pinned card can edit it
+      const hit = p.at ? lineTarget(id, p.at) : null;
+      if (hit && hit.getAttribute(GP_ATTR) !== id) add(hit, p);
+      else owners.forEach((o) => add(o, p));
+    });
+  });
+  return [...spots];
+}
+
+/* One dot top-right of every element with note lines: blue = has [comment] / [edit], orange = rules only. */
+function placeDots(ui) {
+  const spots = V.notes.size && CM.eye ? noteSpots() : [];
+  ui.dots = ui.dots.filter((d) => d.isConnected);
+  while (ui.dots.length < spots.length) {
+    const d = INS.doc.createElement('gp-dot');
+    INS.doc.documentElement.append(d);
+    ui.dots.push(d);
+  }
+  const vw = INS.doc.documentElement.clientWidth;
+  ui.dots.forEach((d, i) => {
+    const [el, parts] = spots[i] || [null, null];
+    d._gpEl = el;
+    d._parts = parts;
+    if (!el) { d.style.display = 'none'; return; }
+    const r = el.getBoundingClientRect();
+    d.toggleAttribute('data-cm', parts.some((p) => p.kind !== 'rule'));
+    // kept inside the screen: an element touching the right / top edge still shows its whole dot
+    Object.assign(d.style, { display: 'block', left: Math.min(r.right - 7, vw - 13) + 'px', top: Math.max(r.top - 4, 3) + 'px' });
+  });
+}
+
+/* Hover card of a note dot: drawn in the viewer, so the device screen never clips / scales it. */
+/* Hover = read-only card (closes on mouse out). Click = pinned card (TIP.el): stays until Esc / click outside,
+   its [comment] / [edit] lines are line editors; [rule] lines stay read-only (edited in the panel). */
+const TIP = { el: null };
+function tipRows(parts, edit) {
+  return parts.map((p) => `<div class="gp-tip-row"><span class="kind ${p.kind}">${esc(t('kind.' + p.kind))}</span>`
+    + (edit && p.kind !== 'rule' ? lineEditor(p) : `<p>${esc(p.text)}</p>`) + '</div>').join('');
+}
+function showTip(dot) {
+  if (TIP.el) return; // a pinned card stays put
+  const parts = dot._parts || [], dr = dot.getBoundingClientRect();
+  const a = frameToViewer(dr.right, dr.top), b = frameToViewer(dr.left, dr.top);
+  if (!parts.length || !a) return hideTip();
+  const tip = $('gpTip');
+  tip.classList.remove('pin');
+  tip.innerHTML = tipRows(parts, false);
+  placeTip(tip, a, b);
+}
+function pinTip(dot) {
+  const parts = dot._parts || [], dr = dot.getBoundingClientRect();
+  const a = frameToViewer(dr.right, dr.top), b = frameToViewer(dr.left, dr.top);
+  if (!parts.length || !a) return;
+  TIP.el = dot._gpEl;
+  const tip = $('gpTip');
+  tip.classList.add('pin');
+  tip.innerHTML = tipRows(parts, true) + (parts.some((p) => p.kind !== 'rule') ? `<p class="gp-tip-hint">${esc(t('tip.hint'))}</p>` : '');
+  placeTip(tip, a, b);
+  const last = [...tip.querySelectorAll('textarea.ln-ed')].pop();
+  if (last) { last.focus(); last.setSelectionRange(last.value.length, last.value.length); }
+}
+/* After a line of the pinned card changed: same place, fresh lines; none left = close. */
+function refreshTip() {
+  if (!TIP.el) return;
+  const spot = TIP.el.isConnected && noteSpots().find(([el]) => el === TIP.el);
+  if (!spot) return hideTip(true);
+  const tip = $('gpTip');
+  tip.innerHTML = tipRows(spot[1], true) + (spot[1].some((p) => p.kind !== 'rule') ? `<p class="gp-tip-hint">${esc(t('tip.hint'))}</p>` : '');
+}
+function placeTip(tip, a, b) {
+  tip.hidden = false;
+  const x = a.x + 8, w = tip.offsetWidth, h = tip.offsetHeight;
+  // right of the dot; no room → left of it. Always inside the window.
+  const left = x + w <= innerWidth - 8 ? x : Math.max(8, b.x - 8 - w);
+  Object.assign(tip.style, { left: left + 'px', top: Math.max(8, Math.min(a.y, innerHeight - h - 8)) + 'px' });
+}
+/* Prototype frame coords → viewer coords (the device may be scaled down to fit the stage). null = no frame. */
+function frameToViewer(x, y) {
+  const f = $('stage').querySelector('iframe');
+  if (!f) return null;
+  const r = f.getBoundingClientRect(), k = r.width / (f.offsetWidth || r.width || 1);
+  return { x: r.left + x * k, y: r.top + y * k };
+}
+/* force = close a pinned card too. */
+function hideTip(force) {
+  const tip = $('gpTip');
+  if (!tip || (TIP.el && !force)) return;
+  if (TIP.el && tip.contains(document.activeElement)) document.activeElement.blur(); // saves the line being typed
+  TIP.el = null;
+  tip.classList.remove('pin');
+  tip.hidden = true;
+}
+
+/* ---------- Line editor (common): one [comment] / [edit] line, in the pinned card and the comment list ----------
+   Enter / leaving the box = save · Shift+Enter = new line · Esc = undo the typing. Empty = remove the line. */
+const lineEditor = (p) => `<textarea class="ln-ed" rows="1" spellcheck="false" data-id="${esc(p.id)}" data-idx="${p.idx}" data-old="${esc(p.text)}">${esc(p.text)}</textarea>`;
+function saveLine(box) {
+  const id = box.dataset.id, idx = +box.dataset.idx, old = box.dataset.old;
+  const text = box.value.replace(/\r\n?/g, '\n').trim();
+  if (text === old) return false;
+  const parts = noteParts(id);
+  if (!parts[idx] || parts[idx].text !== old) return false; // the line moved meanwhile: do not overwrite another one
+  if (text) parts[idx] = { ...parts[idx], text }; else parts.splice(idx, 1);
+  box.dataset.old = text;
+  if (box === document.activeElement) box.blur(); // lets the comment list re-render (its line numbers may shift)
+  setNoteItems(id, parts);
+  renderInspect();
+  refreshTip();
+  return true;
+}
+function wireLineEditors(root) {
+  root.addEventListener('keydown', (e) => {
+    const b = e.target;
+    if (!b.matches || !b.matches('textarea.ln-ed')) return; // Esc: see onInspectKey
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (saveLine(b)) toastOk(t('line.saved'));
+      const again = root.querySelector(`textarea.ln-ed[data-id="${CSS.escape(b.dataset.id)}"][data-idx="${b.dataset.idx}"]`);
+      if (again) { again.classList.remove('saved'); void again.offsetWidth; again.classList.add('saved'); }
+    }
+  }, true);
+  root.addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('textarea.ln-ed')) saveLine(e.target); });
+}
+wireLineEditors($('gpTip'));
+// pinned card: closes on a click outside it (incl. inside the prototype = window blur) or Esc (onInspectKey)
+document.addEventListener('mousedown', (e) => { if (TIP.el && !e.target.closest('#gpTip')) hideTip(true); }, true);
+window.addEventListener('blur', () => { if (TIP.el) hideTip(true); });
+
+function place(box, el) {
+  if (!el) { box.style.display = 'none'; return null; }
+  const r = el.getBoundingClientRect();
+  Object.assign(box.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  return r;
+}
+
+function insStart() { if (!INS.raf) INS.raf = requestAnimationFrame(insLoop); }
+
+/* Redraw the boxes every frame while inspecting: follows scroll, animation and re-renders. */
+function insLoop() {
+  INS.raf = 0;
+  if (!dotsOn() || !INS.doc || !INS.doc.documentElement) return;
+  // The prototype re-rendered: find the selection again by its data-gp, else drop it.
+  if (INS.sel && !INS.sel.isConnected) {
+    const again = INS.selGp ? INS.doc.querySelector(gpSel(INS.selGp)) : null;
+    // Typing a note / a text: swap the element quietly, a panel re-render would drop the focus.
+    const typing = document.activeElement && document.activeElement.matches('textarea.note');
+    if (again && typing) INS.sel = again;
+    else select(again);
+  }
+  // After a code edit the prototype reloads: pick the same component again once it shows up.
+  if (!INS.sel && V.reselect && V.inspect) {
+    const again = INS.doc.querySelector(gpSel(V.reselect));
+    if (again) select(again);
+  }
+  if (INS.hover && !INS.hover.isConnected) INS.hover = null;
+  const ui = insUi();
+  place(ui.hover, V.edit && INS.hover !== INS.sel ? INS.hover : null);
+  place(ui.sel, INS.sel);
+  ui.sel.classList.toggle('thin', !V.edit);
+  placeDots(ui);
+  const target = V.edit ? INS.hover || INS.sel : null; // View: no label, keep the app readable
+  const r = place(ui.tag, target);
+  if (r) {
+    ui.tag.textContent = describe(target);
+    Object.assign(ui.tag.style, { width: 'auto', height: 'auto', top: (r.top >= 22 ? r.top - 20 : r.bottom + 4) + 'px', left: Math.max(0, r.left) + 'px' });
+  }
+  INS.raf = requestAnimationFrame(insLoop);
+}
+
+$('insp').addEventListener('animationend', (e) => {
+  if (e.target === $('insp') && document.body.classList.contains('insp-closing')) document.body.classList.remove('insp-closing');
+});
+
+function renderInspect() {
+  const bc = document.body.classList;
+  if (V.inspect) bc.remove('insp-closing');
+  else if (bc.contains('inspecting')) bc.add('insp-closing'); // panel slides out, then animationend hides it
+  bc.toggle('inspecting', !!V.inspect);
+  $('btnInspect').disabled = !V.proto;
+  $('btnInspect').setAttribute('aria-pressed', String(!!V.inspect));
+  const live = V.edit; // green dot = Edit mode (tool and exported file)
+  $('btnInspect').setAttribute('data-edit', String(!!live));
+  $('inspMode').hidden = !live;
+  if (typeof renderActions === 'function') renderActions(); // tool only: shown even while the panel is closed
+  renderCmFab();
+  if (!V.inspect) return;
+  const el = INS.sel;
+  const field = (label, val, cls) => `<div class="field"><div class="lbl">${label}</div><div class="val ${cls || ''}">${val}</div></div>`;
+  let h = '';
+  if (!el) {
+    if (!V.edit) h = `<p class="hint">${esc(t('insp.hint.view'))}</p>`;
+  } else {
+    const gp = el.getAttribute(GP_ATTR);
+    const r = el.getBoundingClientRect();
+    // Panel = [rule] lines only (editable in tool Edit mode); [comment] / [edit] live in the comment list.
+    const spot = INS.spot = ruleSpot(el);
+    const key = spot && spot.key;
+    const rules = spot ? rulesOn(spot).map((p) => p.text) : [];
+    const noteLbl = esc(t('insp.note'));
+    if (!key) {
+      h += field(noteLbl, esc(V.edit ? t('insp.note.nokey') : t('insp.note.none')), 'muted');
+    } else if (V.edit && !IS_SHARE) {
+      h += `<div class="field"><div class="lbl lbl-row"><span>${noteLbl}</span>
+        <button class="note-add" id="btnNoteAdd" title="${esc(t('insp.note.add'))}" aria-label="${esc(t('insp.note.add'))}">+</button></div>
+        <div class="notes" id="inspNotes" data-id="${esc(key)}">${(rules.length ? rules : ['']).map(noteBox).join('')}</div></div>`;
+    } else if (rules.length) {
+      h += `<div class="field"><div class="lbl">${noteLbl}</div><div class="notes">${rules.map((s) => `<div class="val txt">${esc(s)}</div>`).join('')}</div></div>`;
+    } else {
+      h += `<div class="field"><div class="lbl">${noteLbl}</div><div class="val muted">${esc(t('insp.note.none'))}</div></div>`;
+    }
+    const owner = gp ? null : el.parentElement && el.parentElement.closest(GP_ANY);
+    let d = field(esc(t('insp.id')), gp ? `<code>${esc(gp)}</code>` : esc(t('insp.id.none')), gp ? '' : 'muted');
+    if (!gp) d += field(esc(t('insp.owner')), owner ? `<code>${esc(key)}</code>` : esc(t('insp.owner.none')), owner ? '' : 'muted');
+    d += field(esc(t('insp.tag')), `<code>${esc(el.tagName.toLowerCase() + clsOf(el))}</code>`);
+    d += field(esc(t('insp.size')), esc(t('insp.size.value', { w: Math.round(r.width), h: Math.round(r.height) })));
+    h += `<div class="det sep-t">
+      <button class="det-tg" id="btnDetails" aria-expanded="${V.inspDetails}"><svg><use href="#i-chevron"/></svg>${esc(t('insp.details'))}</button>
+      <div class="det-body fx-up" ${V.inspDetails ? '' : 'hidden'}>${d}</div></div>`;
+  }
+  if (!el) INS.spot = null;
+  $('inspBody').innerHTML = h;
+  if ($('btnDetails')) $('btnDetails').onclick = () => toggleSection('inspDetails', () => $('inspBody').querySelector('.det-body'), renderInspect);
+  wireNotes();
+  if (typeof renderInspFoot === 'function') renderInspFoot();
+}
+
+const noteBox = (v) => `<textarea class="note" rows="2" spellcheck="false" placeholder="${esc(t('insp.note.placeholder'))}">${esc(v)}</textarea>`;
+/* Where rules of el are stored: own data-gp (no anchor), else nearest component + anchor (see Anchor). */
+function ruleSpot(el) {
+  const key = noteKey(el);
+  if (!key) return null;
+  const owner = el.hasAttribute(GP_ATTR) ? el : el.parentElement.closest(GP_ANY);
+  const at = makeAnchor(el, owner);
+  return { key, owner, at, el: at ? resolveAnchor(owner, at) || el : owner };
+}
+/* [rule] lines of spot.key shown on spot.el (an anchor not found any more → on its component), with their index i. */
+function rulesOn(spot) {
+  return noteParts(spot.key).map((p, i) => ({ ...p, i }))
+    .filter((p) => p.kind === 'rule' && ((p.at && resolveAnchor(spot.owner, p.at)) || spot.owner) === spot.el);
+}
+/* Save the Description boxes as the [rule] lines of INS.spot; other lines of the component are kept. */
+function syncNoteFromPanel(id) {
+  const list = $('inspNotes'), spot = INS.spot;
+  if (!list || list.dataset.id !== id || !spot || spot.key !== id) return;
+  const mine = new Set(rulesOn(spot).map((p) => p.i));
+  const rest = noteParts(id).filter((_, i) => !mine.has(i));
+  const rules = [...list.querySelectorAll('textarea.note')].map((b) => ({ kind: 'rule', text: b.value, at: spot.at }));
+  setNoteItems(id, [...rest.filter((p) => p.kind === 'rule'), ...rules, ...rest.filter((p) => p.kind !== 'rule')]);
+}
+/* Description boxes: typing saves; Enter = confirm glow, Shift+Enter = new line, Ctrl+Enter / "+" = new box,
+   Backspace in an empty box = remove it. */
+function wireNotes() {
+  const list = $('inspNotes');
+  if (!list) return;
+  const id = list.dataset.id;
+  const boxes = () => [...list.querySelectorAll('textarea.note')];
+  const sync = () => syncNoteFromPanel(id);
+  const focusEnd = (b) => { b.focus(); b.setSelectionRange(b.value.length, b.value.length); };
+  const add = (after) => {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = noteBox('');
+    const box = tpl.content.firstElementChild;
+    if (after) after.after(box); else list.append(box);
+    box.focus();
+  };
+  list.oninput = sync;
+  list.onkeydown = (e) => {
+    const b = e.target;
+    if (!b.matches('textarea.note')) return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      if (b.value.trim()) add(b);
+    } else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { // Enter = save (green glow), Shift+Enter = new line
+      e.preventDefault();
+      sync();
+      b.classList.remove('saved');
+      void b.offsetWidth; // restart the glow
+      b.classList.add('saved');
+    } else if (e.key === 'Backspace' && !b.value && boxes().length > 1) {
+      e.preventDefault();
+      const next = b.previousElementSibling || b.nextElementSibling;
+      b.remove();
+      focusEnd(next);
+    }
+  };
+  $('btnNoteAdd').onclick = () => {
+    const last = boxes().pop();
+    if (last && !last.value.trim()) focusEnd(last); else add(null);
+  };
+}
+
+/* Expand / collapse a section whose open state is V[flag]; find() returns its body element.
+   Collapse: slide out, then re-render. Expand: re-render, then slide the new body in. */
+function toggleSection(flag, find, rerender) {
+  if (V[flag]) { const body = find(); if (body) fxOut(body, () => { V[flag] = false; rerender(); }); return; }
+  V[flag] = true;
+  rerender();
+  find()?.classList.add('slide');
+}
+
+/* ============================================================
+   Right-click menu + text popover + comment list.
+   Tool Edit mode: Sửa chữ, Comment, Xóa (tool script: ctxToolChecks, editFromPop, deleteComponent).
+   Exported file, panel open: Comment only.
+   ============================================================ */
+const CTX = { el: null, x: 0, y: 0, why: {} };
+const ctxAllowed = () => !!V.proto && V.edit;
+
+/* Show a floating box (menu / popover) at viewer coords x, y, kept inside the window. */
+function showBoxAt(box, x, y) {
+  box.hidden = false;
+  box.classList.remove('slide');
+  void box.offsetWidth; // restart the open animation
+  box.classList.add('slide');
+  placeBox(box, x, y);
+}
+function placeBox(box, x, y) {
+  const X = Math.min(x, innerWidth - box.offsetWidth - 8), Y = Math.min(y, innerHeight - box.offsetHeight - 8);
+  Object.assign(box.style, { left: Math.max(8, X) + 'px', top: Math.max(8, Y) + 'px' });
+}
+
+/* Right-click menu on el at viewer coords x, y. */
+function openCtxMenu(el, x, y) {
+  const menu = $('ctxMenu');
+  if (!el) return;
+  closePop();
+  CTX.el = el;
+  CTX.x = x;
+  CTX.y = y;
+  CTX.why = { cm: noteKey(el) ? '' : t('ctx.cm.nokey') };
+  if (typeof ctxToolChecks === 'function') Object.assign(CTX.why, ctxToolChecks(el)); // tool: edit + del
+  menu.querySelectorAll('[data-act]').forEach((b) => {
+    const why = CTX.why[b.dataset.act];
+    b.classList.toggle('off', !!why);
+    b.setAttribute('aria-disabled', String(!!why));
+  });
+  $('ctxWhy').hidden = true;
+  showBoxAt(menu, CTX.x, CTX.y);
+}
+function closeCtxMenu() { $('ctxMenu').hidden = true; }
+// Hovering a greyed item shows why under the buttons.
+$('ctxMenu').addEventListener('mouseover', (e) => {
+  const b = e.target.closest('[data-act]');
+  const why = b ? CTX.why[b.dataset.act] || '' : null;
+  if (why === null) return;
+  $('ctxWhy').textContent = why;
+  $('ctxWhy').hidden = !why;
+  placeBox($('ctxMenu'), CTX.x, CTX.y);
+});
+$('ctxMenu').addEventListener('mouseleave', () => { $('ctxWhy').hidden = true; });
+$('ctxMenu').onclick = (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.classList.contains('off')) return;
+  const el = CTX.el;
+  closeCtxMenu();
+  if (b.dataset.act === 'del') deleteComponent();
+  else openPop(b.dataset.act, el);
+};
+
+/* Device bezel = the whole screen: hover / click / right-click act on the screen root (topmost shown data-gp
+   without "."), under the same rule as the frame (ctxAllowed). */
+function screenRootEl() {
+  if (!INS.doc) return null;
+  const roots = [...INS.doc.querySelectorAll(GP_ANY)].filter((e) => !e.getAttribute(GP_ATTR).includes('.') && isShown(e));
+  return roots[roots.length - 1] || null;
+}
+const onBezel = (e) => e.target.id === 'deviceBox' && ctxAllowed();
+let bezelHot = false;
+function bezelHover(on) {
+  const box = $('deviceBox');
+  if (box) { box.classList.toggle('bezel-hot', on); box.style.cursor = on ? INS_CURSOR : ''; }
+  if (on) INS.hover = screenRootEl();
+  else if (bezelHot) INS.hover = null;
+  bezelHot = on;
+}
+$('stage').addEventListener('mousemove', (e) => { if (onBezel(e) || bezelHot) bezelHover(onBezel(e)); });
+$('stage').addEventListener('mouseout', (e) => { if (bezelHot && e.target.id === 'deviceBox') bezelHover(false); });
+$('stage').addEventListener('click', (e) => { if (onBezel(e)) { const el = screenRootEl(); if (el) select(el); } });
+$('stage').addEventListener('contextmenu', (e) => {
+  if (!onBezel(e)) return;
+  const el = screenRootEl();
+  if (!el) return;
+  e.preventDefault();
+  select(el);
+  openCtxMenu(el, e.clientX, e.clientY);
+});
+
+/* Popover: Enter / tick = save; Shift+Enter = new line (Comment only); Esc = cancel. */
+const POP = { kind: null, el: null, key: null, timer: 0 };
+function openPop(kind, el) {
+  const pop = $('gpPop'), box = $('popIn');
+  closePop();
+  POP.kind = kind;
+  POP.el = el;
+  POP.key = noteKey(el);
+  $('popLbl').textContent = t(kind === 'edit' ? 'pop.edit' : 'pop.cm');
+  box.value = kind === 'edit' ? shownText(el) : '';
+  box.placeholder = t(kind === 'edit' ? 'pop.edit.ph' : 'pop.cm.ph');
+  showBoxAt(pop, CTX.x, CTX.y);
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+}
+function closePop() {
+  clearTimeout(POP.timer);
+  $('gpPop').hidden = true;
+  $('gpPop').classList.remove('saved');
+  POP.el = null;
+}
+/* Text of an element as seen on screen, whitespace collapsed. */
+const shownText = (el) => pureText(el) || el.textContent.replace(/\s+/g, ' ').trim();
+function submitPop() {
+  const pop = $('gpPop');
+  if (pop.hidden || pop.classList.contains('saved') || !POP.el) return;
+  const value = $('popIn').value;
+  // true = saved (glow, then close) · 'close' = close now (e.g. the PO must pick a place) · false = stay open
+  const res = POP.kind === 'cm' ? addComment(POP.key, value, makeAnchor(POP.el, POP.el.closest(GP_ANY)))
+    : typeof editFromPop === 'function' ? editFromPop(POP.el, POP.key, value) : false;
+  if (res === 'close') return closePop();
+  if (res !== true) return;
+  pop.classList.add('saved');
+  POP.timer = setTimeout(closePop, 1000);
+}
+$('btnPopOk').onclick = submitPop;
+$('popIn').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  if (e.shiftKey && POP.kind === 'cm') return; // new line
+  e.preventDefault();
+  if (!e.shiftKey) submitPop();
+});
+/* Floating box (common): close it on a click outside `inside` (selector), Esc, or a click inside the prototype
+   (= window blur). ev = the outside event ('click' or 'mousedown'). */
+function dismissOn(inside, close, ev = 'click') {
+  document.addEventListener(ev, (e) => { if (!e.target.closest(inside)) close(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); }, true);
+  window.addEventListener('blur', () => close());
+}
+dismissOn('#ctxMenu', closeCtxMenu, 'mousedown');
+// popover: outside click only (it is typed into, Esc is handled by onInspectKey); comment list: Esc only (pinned)
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('#gpPop')) closePop(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setCmOpen(false); }, true);
+window.addEventListener('resize', () => { closeCtxMenu(); closePop(); });
+
+/* ---------- Comment list: every [comment] / [edit] line. Click a line = select it on screen; × = remove. ---------- */
+const CM = { open: false, eye: true }; // eye: comment / rule dots shown on the prototype
+function pendingList() {
+  const out = [];
+  [...V.notes.keys()].sort().forEach((id) => noteParts(id).forEach((p, idx) => { if (p.kind !== 'rule') out.push({ id, idx, ...p }); }));
+  return out;
+}
+function setCmOpen(open) {
+  if (!!open === CM.open) return;
+  CM.open = !!open;
+  if (open) { closeCtxMenu(); closePop(); }
+  renderCmFab();
+  if (open) insStart(); // comment dots on the prototype while the list is open
+  else if (!dotsOn()) insClear();
+  // the device slides left / back so the open box never covers it (fitDevice reserves the box width)
+  const dev = $('deviceBox');
+  if (dev) { dev.classList.add('cm-anim'); setTimeout(() => dev.classList.remove('cm-anim'), 900); } // > --dur-in
+  fitDevice();
+}
+function cmReserve() { // px on the right of the stage taken by the open comment box (+ its margins)
+  if (!CM.open) return 0;
+  const cs = getComputedStyle(document.documentElement);
+  return parseFloat(cs.getPropertyValue('--cm-w')) + 22 + 16;
+}
+function renderCmFab() {
+  const box = $('cmFab'), list = $('cmList');
+  box.hidden = !V.proto;
+  if (!V.proto) { CM.open = false; $('cmDot').hidden = true; return; }
+  const items = pendingList();
+  $('cmDot').hidden = !items.length;
+  box.classList.toggle('open', CM.open);
+  list.inert = !CM.open;
+  $('btnCm').setAttribute('aria-expanded', String(CM.open));
+  if (!CM.open) return;
+  $('cmTitle').textContent = t('cm.title', { n: items.length });
+  if ($('cmBody').contains(document.activeElement)) return; // typing in a line: a re-render would drop it
+  let h = '';
+  if (!items.length) h += `<p class="cm-empty">${esc(t('cm.empty'))}</p>`;
+  items.forEach((c, i) => {
+    const at = c.at && c.at.text != null ? `<span class="cm-at">“${esc(c.at.text)}”</span>` : ''; // where: the text it is pinned to
+    h += `<div class="cm-row" role="button" tabindex="0" data-i="${i}"><span class="kind ${c.kind}">${esc(t('kind.' + c.kind))}</span>${at}`
+      + `${lineEditor(c)}<button class="cm-rm" data-rm="${i}" title="${esc(t('cm.rm'))}" aria-label="${esc(t('cm.rm'))}">×</button></div>`;
+  });
+  const body = $('cmBody'), top = body.scrollTop;
+  body.innerHTML = h;
+  body.scrollTop = top; // re-rendered while typing elsewhere: keep the place
+  body.onclick = (e) => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) return removePending(items[+rm.dataset.rm]);
+    if (e.target.matches('textarea.ln-ed')) return; // click in the text = edit it, not jump
+    const row = e.target.closest('[data-i]');
+    if (row) goToComment(items[+row.dataset.i]);
+  };
+}
+wireLineEditors($('cmBody'));
+/* Remove one [comment] / [edit] line (from the comment list). */
+function removePending(c) {
+  const parts = noteParts(c.id);
+  parts.splice(c.idx, 1);
+  setNoteItems(c.id, parts);
+  renderInspect();
+}
+/* Select what a comment line points at: its anchored element, else its component (must be on the current screen). */
+function goToComment(c) {
+  const el = lineTarget(c.id, c.at);
+  if (!el) { toast(t('cm.notshown')); return; }
+  if (!V.inspect) setInspect(true);
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  select(el);
+}
+/* Note dots on / off. Icon = what a click will do. Opening Inspect / Edit turns them on; closing leaves them. */
+function setEye(on) {
+  CM.eye = !!on;
+  $('btnEye').setAttribute('aria-pressed', String(CM.eye));
+  $('eyeUse').setAttribute('href', CM.eye ? '#i-eye-off' : '#i-eye');
+  hideTip(true);
+  if (dotsOn()) insStart(); else insClear();
+}
+$('btnEye').onclick = (e) => { e.stopPropagation(); setEye(!CM.eye); toastOk(t(CM.eye ? 'cm.eye.on' : 'cm.eye.off')); };
+$('btnCm').onclick = (e) => { e.stopPropagation(); setCmOpen(!CM.open); };
+// closed pill: a click on its edge (outside the button itself) opens the list too
+$('cmFab').addEventListener('click', (e) => { if (!CM.open && !e.target.closest('#btnCm')) { e.stopPropagation(); setCmOpen(true); } });
+
+/* ---------- Toast (common): every passing message. opts.kind 'err' (default) | 'warn' | 'ok'; opts.ms (2000).
+   Several at once stack 8px lower each (max 4 steps). ---------- */
+function toast(text, opts) {
+  const o = Object.assign({ kind: 'err', ms: 2000 }, opts);
+  const box = $('toasts'), el = document.createElement('div');
+  el.className = 'toast glass ' + o.kind;
+  el.setAttribute('role', o.kind === 'err' ? 'alert' : 'status');
+  el.textContent = text;
+  el.style.top = Math.min(box.children.length, 4) * 8 + 'px';
+  box.append(el);
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 220); // = --dur-out (animationend does not fire in a background tab)
+  }, o.ms);
+}
+/* Success toast (common): confirms an action the user just did, green dot, 2 s. Use for every "done" message. */
+const toastOk = (text, ms) => toast(text, ms ? { kind: 'ok', ms } : { kind: 'ok' });
+
+/* ============================================================
+   Render
+   ============================================================ */
+function currentDevice() {
+  const key = V.proto?.manifest?.device || DEFAULT_DEVICE;
+  return { key, def: DEVICES[key] || DEVICES[DEFAULT_DEVICE], supported: !!DEVICES[key] };
+}
+
+function render() {
+  renderTitle();
+  renderNav();
+  renderInspect();
+  document.body.classList.toggle('empty', !V.proto);
+  if (!V.proto) renderEmptyStage();
+  const old = document.querySelector('#stage .loading:not(.slide-out)');
+  if (old && V.loading) old.textContent = V.loading;
+  else if (old) fxOut(old, () => old.remove());
+  else if (V.loading) $('stage').insertAdjacentHTML('beforeend', `<div class="loading glass fx-up">${esc(V.loading)}</div>`);
+}
+
+/* Common close animation (see MOTION in the CSS): plays .slide-out once, then done(). Repeat clicks are ignored. */
+function fxOut(el, done) {
+  if (el.classList.contains('slide-out')) return;
+  el.classList.remove('slide');
+  el.classList.add('slide-out');
+  el.addEventListener('animationend', (e) => { if (e.target === el) done(); }, { once: true });
+}
+
+function renderTitle() {
+  document.title = V.proto ? t('app.title.with', { title: protoTitle() }) : t('app.title');
+}
+
+function renderNav() {
+  const p = V.proto;
+  $('btnReset').disabled = !p;
+  $('btnExport').disabled = !p; // exported file: Download = copy of the file with its comments (shareDownload)
+  let h = '';
+
+  if (!p) {
+    h += `<div class="empty-nav"><p>${esc(t('nav.empty'))}</p>
+      <svg viewBox="0 0 56 24"><path d="M3 12h48M40 3l11 9-11 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+  } else {
+    const m = p.manifest;
+    const dev = currentDevice();
+    h += `<div class="info-head"><h1>${esc(protoTitle())}</h1>
+      <button class="caret" id="btnMeta" aria-expanded="${V.metaOpen}" title="${esc(t(V.metaOpen ? 'meta.hide' : 'meta.show'))}">
+      <svg><use href="#i-chevron"/></svg></button></div>
+      <dl class="meta fx-down" ${V.metaOpen ? '' : 'hidden'}>`;
+    const devLabel = t(dev.def.labelKey);
+    if (m?.intent) h += `<dt>${esc(t('meta.intent'))}</dt><dd><code>${esc(m.intent)}</code></dd>`;
+    h += `<dt>${esc(t('meta.device'))}</dt><dd>${esc(t('meta.device.value', { label: devLabel, w: dev.def.width, h: dev.def.height }))}</dd>`;
+    if (m?.source) h += `<dt>${esc(t('meta.source'))}</dt><dd>${esc(m.source)}</dd>`;
+    if (m?.note) h += `<dt>${esc(t('meta.note'))}</dt><dd>${esc(m.note)}</dd>`;
+    h += `</dl>`;
+
+    h += `<div class="sec-h sep-t">${esc(t('nav.scenarios'))}</div>`;
+    if (m?.scenarios.length) {
+      h += m.scenarios.map((s) => `<button class="sc ${V.activeScenario === s.id ? 'on' : ''}" data-sc="${esc(s.id)}">
+        <b><span>${esc(s.id)}</span>${esc(s.title)}</b>${s.desc ? `<span class="desc fx-down">${esc(s.desc)}</span>` : ''}</button>`).join('');
+    } else {
+      h += `<p class="empty-note">${esc(t('nav.scenarios.none'))}</p>`;
+    }
+
+    if (m?.toggles.length) {
+      h += `<div class="sec-h sep-t">${esc(t('nav.toggles'))}</div>`;
+      h += m.toggles.map((g) => `<button class="tg ${V.toggles[g.id] ? 'on' : ''}" data-tg="${esc(g.id)}"><span class="sw"></span><span>${esc(g.label)}</span></button>`).join('');
+    }
+
+    if (!dev.supported) {
+      h += `<div class="msg warn"><b>${esc(t('nav.device.title', { key: dev.key }))}</b>${esc(t('nav.device.body', { label: devLabel }))}</div>`;
+    }
+    p.warnings.forEach((w) => { h += `<div class="msg warn">${esc(w)}</div>`; });
+    if (p.missing.length) {
+      h += `<div class="msg warn"><b>${esc(t('nav.missing.title', { n: p.missing.length }))}</b>${esc(t('nav.missing.body'))}
+        <ul>${p.missing.slice(0, 12).map((x) => `<li>${esc(x)}</li>`).join('')}${p.missing.length > 12 ? '<li>…</li>' : ''}</ul></div>`;
+    }
+  }
+  if (V.error) h += `<div class="msg err"><b>${esc(t('nav.error.title'))}</b>${esc(V.error)}</div>`;
+
+  $('navBody').innerHTML = h;
+  // slide the scenario description in only when it just opened (not on every re-render)
+  const prev = V.navShown;
+  if (p && !(prev.p === p && prev.sc === V.activeScenario)) $('navBody').querySelector('.sc.on .desc')?.classList.add('slide');
+  V.navShown = { p, sc: V.activeScenario };
+  if ($('btnMeta')) $('btnMeta').onclick = () => toggleSection('metaOpen', () => $('navBody').querySelector('.meta'), renderNav);
+  $('navBody').querySelectorAll('[data-sc]').forEach((b) => { b.onclick = () => goScenario(b.dataset.sc); });
+  $('navBody').querySelectorAll('[data-tg]').forEach((b) => { b.onclick = () => setToggle(b.dataset.tg); });
+}
+
+function renderEmptyStage() {
+  $('stage').innerHTML = `<div class="dropzone"><div>
+    <svg><use href="#i-folder"/></svg>
+    <h2>${esc(t('stage.empty'))}</h2>
+  </div></div>`;
+  $('stage').querySelector('.dropzone').onclick = () => $('inFolder').click();
+}
+
+function mountFrame() {
+  V.frameNo = (V.frameNo || 0) + 1; // new document = built from the current code: on-screen text patches are void
+  V.live = [];
+  const { def } = currentDevice();
+  const outerW = def.width + def.bezel * 2;
+  const outerH = def.height + def.bezel * 2;
+  $('stage').innerHTML = `<div class="device-box ${def.frame}" id="deviceBox" style="width:${outerW}px;height:${outerH}px">
+    <div class="screen" style="width:${def.width}px;height:${def.height}px"><iframe title="${esc(t('stage.frame.title'))}"></iframe></div></div>`;
+  if (V.proto.manifest?.scenarios.length) {
+    $('stage').insertAdjacentHTML('beforeend', `
+      <button class="sc-nav prev" id="scPrev" aria-label="${esc(t('stage.prev'))}" title="${esc(t('stage.prev'))}"><svg style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></button>
+      <button class="sc-nav next" id="scNext" aria-label="${esc(t('stage.next'))}" title="${esc(t('stage.next'))}"><svg style="transform:rotate(-90deg)"><use href="#i-chevron"/></svg></button>`);
+    $('scPrev').onclick = () => stepScenario(-1);
+    $('scNext').onclick = () => stepScenario(1);
+    updateScNav();
+  }
+  // New frame = new document: the old selection and overlay are gone with it.
+  insReset();
+  renderInspect();
+  const frame = $('stage').querySelector('iframe');
+  // Toggles first, then the active scenario (replayed after a reload caused by a code edit; go keeps toggles).
+  frame.addEventListener('load', () => {
+    attachFrame(frame);
+    sendAllToggles();
+    if (V.activeScenario) send({ type: 'go', id: V.activeScenario });
+  });
+  // srcdoc (not a blob: src): the frame then shares the viewer's origin, so it may read
+  // the asset blob URLs. Opened via file:// each blob: document gets its own origin and
+  // Chrome blocks the images.
+  frame.srcdoc = V.proto.html;
+  fitDevice();
+}
+
+/* Scale the device down (never up) to fit the stage. */
+function fitDevice() {
+  const box = $('deviceBox');
+  if (!box) return;
+  const stage = $('stage');
+  const pad = 48;
+  const w = parseFloat(box.style.width), h = parseFloat(box.style.height);
+  const rs = cmReserve(); // open comment box takes the right side: device shrinks to the free part and moves left
+  const scale = Math.min(1, (stage.clientWidth - pad - rs) / w, (stage.clientHeight - pad) / h);
+  box.style.transform = `translate(calc(-50% - ${rs / 2}px),-50%) scale(${Math.max(scale, 0.2)})`;
+}
+new ResizeObserver(fitDevice).observe($('stage'));
+
+/* Exported file: Download = copy of this file carrying every note now on screen. The PO drops it back into the tool
+   to merge the comments. */
+const SHARE_RE = /(<script\b[^>]*\bid="genpro-share"[^>]*>)([\s\S]*?)(<\/script>)/;
+function shareDownload() {
+  if (!V.proto || !SHARE_SRC || !SHARE_RE.test(SHARE_SRC)) return toast(t('share.dl.err'));
+  const p = V.proto;
+  // base travels on unchanged: the notes as the PO exported them, so the tool imports only what viewers added
+  const data = JSON.stringify({ name: p.name, docTitle: p.docTitle, manifest: p.manifest, html: writeNotesBlock(p.html, V.notes, protoTitle()), base: p.base })
+    .replace(/</g, '\\u003c'); // "<" escaped: the payload must never close its script early
+  download(fileBase() + '.html', SHARE_SRC.replace(SHARE_RE, (m, open, old, close) => open + data + close));
+  toastOk(t('share.dl.ok', { n: pendingList().length }));
+}
+
+/* Exported file: the prototype is embedded in #genpro-share, open it right away. */
+const shared = $('genpro-share');
+if (shared) {
+  const d = JSON.parse(shared.textContent);
+  V.proto = { ...d, missing: [], warnings: [] };
+  V.notes = readNotes(d.html); // rules read-only here; comments can be added (kept in this browser, see loadShareNotes)
+  loadShareNotes();
+  V.toggles = defaultToggles(d.manifest);
+  $('btnExport').onclick = shareDownload;
+  // exported file opens with the Inspect panel closed: note dots show anyway (eye), the prototype stays usable
+  render();
+  mountFrame();
+} else {
+  render();
+}
+</script>
+<!-- Tool-only code (drag & drop, Upload, loading, Download as HTML). data-tool: the whole element is left out of exported files.
+     Runs after genpro-core and shares its top-level names (V, $, render...). -->
+<script id="genpro-tool" data-tool>
+'use strict';
+
+const TEXT_EXT = ['css', 'js', 'mjs'];
+const HTML_EXT = ['html', 'htm'];
+const extOf = (p) => (p.split('.').pop() || '').toLowerCase();
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/* ============================================================
+   Input: drag & drop (files or a folder) and pickers
+   ============================================================ */
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+window.addEventListener('dragleave', (e) => { e.preventDefault(); if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('dragging');
+  // Items are only valid during the event: take handles/entries synchronously, before any await.
+  const items = [...e.dataTransfer.items].filter((i) => i.kind === 'file');
+  const handlePromises = items.map((i) => (i.getAsFileSystemHandle ? i.getAsFileSystemHandle() : null));
+  const entries = items.map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);
+  const plainFiles = [...e.dataTransfer.files];
+  if (!items.length) return;
+  // One file made by Download (as HTML) = comments sent back: merge them into the open prototype, never open it.
+  if (plainFiles.length === 1 && HTML_EXT.includes(extOf(plainFiles[0].name))) {
+    let text = '';
+    try { text = await plainFiles[0].text(); } catch (_) { /* unreadable: handled as a normal drop below */ }
+    if (SHARE_RE.test(text)) {
+      if (!V.proto || V.loading) return toast(t('share.in.noproto'), { kind: 'warn', ms: 4000 });
+      return importShareFile(text);
+    }
+  }
+  startLoading();
+
+  // 1) File System Access API (Chrome/Edge 86+). Works when the viewer is opened via file://.
+  if (handlePromises.every(Boolean)) {
+    try {
+      const handles = (await Promise.all(handlePromises)).filter(Boolean);
+      // One dropped folder = the prototype folder: keep its handle so Save can overwrite its index.html.
+      const dir = handles.length === 1 && handles[0].kind === 'directory' ? handles[0] : null;
+      return await loadFiles(await readHandles(handles), dir);
+    } catch (err) { /* fall through */ }
+  }
+  // 2) Legacy entries API. Chrome blocks entry.file() on file:// pages (EncodingError).
+  if (entries.length) {
+    try { return await loadFiles(await readEntries(entries)); } catch (err) { /* fall through */ }
+  }
+  // 3) Plain files: fine for a single .html, useless for a folder.
+  if (plainFiles.length && plainFiles.every((f) => HTML_EXT.includes(extOf(f.name)))) {
+    return await loadFiles(plainFiles.map((f) => ({ path: f.name, file: f })));
+  }
+  fail(t('load.drop.fail'));
+});
+
+async function readHandles(handles) {
+  const out = [];
+  async function walk(handle, prefix) {
+    const path = prefix ? prefix + '/' + handle.name : handle.name;
+    if (handle.kind === 'file') {
+      out.push({ path, file: await handle.getFile() });
+    } else if (handle.kind === 'directory') {
+      for await (const child of handle.values()) await walk(child, path);
+    }
+  }
+  for (const h of handles) await walk(h, '');
+  return out;
+}
+
+async function readEntries(entries) {
+  const out = [];
+  async function walk(entry) {
+    if (entry.isFile) {
+      const file = await new Promise((res, rej) => entry.file(res, rej));
+      out.push({ path: entry.fullPath.replace(/^\/+/, ''), file });
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      let batch;
+      do {
+        batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+        for (const child of batch) await walk(child);
+      } while (batch.length);
+    }
+  }
+  for (const entry of entries) await walk(entry);
+  return out;
+}
+
+/* ---------- Upload button + mini menu ---------- */
+const menuOpen = () => { const c = $('uploadMenu').classList; return c.contains('open') && !c.contains('slide-out'); };
+function setMenu(open) {
+  const m = $('uploadMenu');
+  if (open) { m.classList.remove('slide-out'); m.classList.add('open', 'slide'); }
+  else if (menuOpen()) fxOut(m, () => { if (m.classList.contains('slide-out')) m.classList.remove('open', 'slide-out'); }); // reopened meanwhile: keep it
+  $('btnUpload').setAttribute('aria-expanded', String(open));
+}
+$('btnUpload').onclick = (e) => { e.stopPropagation(); setMenu(!menuOpen()); };
+dismissOn('.rail-wrap', () => setMenu(false));
+// Folder: showDirectoryPicker (Chrome / Edge) gives a handle Save can write index.html into; else the plain <input>.
+$('btnFolder').onclick = async () => {
+  setMenu(false);
+  if (!window.showDirectoryPicker) return $('inFolder').click();
+  try {
+    const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+    startLoading();
+    await loadFiles(await readHandles([dir]), dir);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // picker cancelled
+    $('inFolder').click();
+  }
+};
+$('btnFile').onclick = () => { setMenu(false); $('inFile').click(); };
+$('btnExport').onclick = () => { setMenu(false); exportShare(); };
+// Folder picker: webkitRelativePath = "folder/x"; file picker: empty, use the name.
+$('inFolder').onchange = $('inFile').onchange = (e) => {
+  const files = [...e.target.files].map((f) => ({ path: f.webkitRelativePath || f.name, file: f }));
+  e.target.value = '';
+  if (files.length) loadFiles(files);
+};
+
+/* ============================================================
+   Loading pipeline
+   files -> strip top folder -> pick entry HTML -> blob URLs
+   -> rewrite literal relative paths -> iframe
+   ============================================================ */
+function startLoading(text) { V.loading = text || t('stage.loading'); render(); }
+function stopLoading() { V.loading = false; render(); }
+function fail(err, prefix) { V.error = (prefix || '') + errText(err); stopLoading(); }
+
+async function loadFiles(rawFiles, dirHandle) {
+  const n = dirtyCount();
+  if (n && !confirm(t('load.confirm', { n }))) return stopLoading();
+  startLoading();
+  try {
+    // Ignore hidden files/folders (.gitkeep, .DS_Store, .git/...).
+    let files = rawFiles.filter((f) => !f.path.split('/').some((seg) => seg.startsWith('.')));
+
+    // A dropped folder arrives as "folder/x". Strip the shared top folder.
+    let name = '';
+    const firsts = new Set(files.map((f) => (f.path.includes('/') ? f.path.split('/')[0] : '')));
+    if (firsts.size === 1 && !firsts.has('')) {
+      name = [...firsts][0];
+      files = files.map((f) => ({ ...f, path: f.path.slice(name.length + 1) }));
+    }
+    // note/ = old note_N.md files (GenPro no longer writes them): not part of the prototype.
+    files = files.filter((f) => !f.path.startsWith('note/'));
+
+    const htmls = files.filter((f) => HTML_EXT.includes(extOf(f.path)) && !f.path.includes('/'));
+    if (!htmls.length) throw new Error(t('load.err.nohtml'));
+    let entry = htmls.length === 1 ? htmls[0] : htmls.find((f) => f.path.toLowerCase() === 'index.html');
+    if (!entry) throw new Error(t('load.err.multihtml', { list: htmls.map((f) => f.path).join(', ') }));
+    if (!name) name = entry.path;
+
+    const warnings = [];
+    if (htmls.length > 1) warnings.push(t('load.warn.multihtml'));
+
+    // Release previous prototype.
+    V.blobs.forEach((u) => URL.revokeObjectURL(u));
+    V.blobs = [];
+
+    // Assets -> blob URLs, then the entry HTML (loaded via srcdoc, see mountFrame)
+    const others = files.filter((f) => f !== entry);
+    const map = await mapAssets(others, (blob) => {
+      const url = URL.createObjectURL(blob);
+      V.blobs.push(url);
+      return url;
+    });
+    const source = await entry.file.text();
+    const html = rewritePaths(source, map);
+
+    const { manifest, manifestError, docTitle } = readManifest(source);
+    if (manifestError) warnings.push(manifestError);
+
+    // src = original files, kept for Download as HTML (embeds the original bytes, not the blob URLs)
+    // code = current code (text edits / deletes applied); saved = as of the last load / download.
+    V.proto = { name, html, manifest, docTitle, missing: findMissing(html), warnings,
+      src: { source, code: source, saved: source, savedDepth: 0, map, others, entry: entry.path } };
+    V.undo = [];
+    V.pick = null;
+    V.reselect = null;
+    V.notes = readNotes(source);
+    V.notesSaved = new Map(V.notes);
+    V.dir = dirHandle || null; // prototype folder handle (null = single file / plain input: Save downloads)
+    hideTip(true);
+    V.msg = null;
+    CM.open = false;
+    V.toggles = defaultToggles(manifest);
+    V.activeScenario = null;
+    V.metaOpen = false;
+    V.error = null;
+    stopLoading();
+    mountFrame();
+  } catch (err) {
+    fail(err);
+  }
+}
+
+const MIME = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif',
+  svg: 'image/svg+xml', ico: 'image/x-icon', bmp: 'image/bmp', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf',
+  json: 'application/json', pdf: 'application/pdf', txt: 'text/plain',
+};
+// Same bytes, with a proper media type (File.type is often empty for fonts/unknown types).
+const typed = (file, path) => (file.type ? file : new Blob([file], { type: MIME[extOf(path)] || 'application/octet-stream' }));
+
+/* The one place that turns a prototype's asset files into URLs; used by loading (blob URLs)
+   and Download as HTML (data: URLs), so both always resolve the same paths the same way.
+   toUrl(blob) -> url (may be async). Returns { "assets/x.png": url, ... } incl. URL-encoded keys.
+   Order matters: binary files first, then css/js with their own asset paths already rewritten. */
+async function mapAssets(others, toUrl) {
+  const map = {};
+  const add = (path, url) => { map[path] = url; const enc = encodeURI(path); if (enc !== path) map[enc] = url; };
+  for (const f of others) {
+    const ext = extOf(f.path);
+    if (TEXT_EXT.includes(ext) || HTML_EXT.includes(ext)) continue;
+    add(f.path, await toUrl(typed(f.file, f.path)));
+  }
+  for (const f of others) {
+    const ext = extOf(f.path);
+    if (!TEXT_EXT.includes(ext)) continue;
+    const text = rewritePaths(await f.file.text(), map);
+    add(f.path, await toUrl(new Blob([text], { type: (ext === 'css' ? 'text/css' : 'text/javascript') + ';charset=utf-8' })));
+  }
+  return map;
+}
+
+/* Replace literal relative paths ("assets/x.png", './assets/x.png', url(assets/x.png))
+   with blob URLs. Paths built by string concatenation cannot be found: see CONTRACT rule 3. */
+function rewritePaths(text, map) {
+  const paths = Object.keys(map).sort((a, b) => b.length - a.length);
+  if (!paths.length) return text;
+  const re = new RegExp('(^|["\'`(\\s=,])(?:\\./)?(' + paths.map(escRe).join('|') + ')(?=$|["\'`)\\s?#,])', 'g');
+  return text.replace(re, (m, pre, p) => pre + map[p]);
+}
+
+/* Relative references still left after rewriting = files missing from the folder. */
+function findMissing(html) {
+  const re = /["'`(](?:\.\/)?(assets\/[^"'`()\s<>]+)/g;
+  const out = new Set();
+  let m;
+  while ((m = re.exec(html))) {
+    if (!/[${}+]/.test(m[1])) out.add(m[1]);
+  }
+  return [...out];
+}
+
+function readManifest(source) {
+  const doc = new DOMParser().parseFromString(source, 'text/html');
+  const docTitle = (doc.title || '').trim();
+  const el = doc.getElementById('proto-manifest');
+  if (!el) return { manifest: null, docTitle, manifestError: t('load.warn.nomanifest') };
+  try {
+    const m = JSON.parse(el.textContent);
+    return {
+      docTitle,
+      manifest: {
+        title: m.title || docTitle,
+        intent: m.intent || '',
+        device: m.device || DEFAULT_DEVICE,
+        source: m.source || '',
+        note: m.note || '',
+        scenarios: Array.isArray(m.scenarios) ? m.scenarios : [],
+        toggles: Array.isArray(m.toggles) ? m.toggles : [],
+      },
+    };
+  } catch (err) {
+    return { manifest: null, docTitle, manifestError: t('load.warn.badmanifest', { err: err.message }) };
+  }
+}
+
+/* ============================================================
+   Download (as HTML): one self-contained file = viewer core (copied as-is) + prototype (assets as data: URLs).
+   [data-tool] elements are dropped. Background + logo come from assets/brand.js (file:// cannot read its own images).
+   ============================================================ */
+const readDataUrl = (blob) => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result);
+  r.onerror = () => rej(r.error);
+  r.readAsDataURL(blob);
+});
+
+/* Embeds the current source (with unsaved notes), so the exported file carries them. */
+async function embedPrototype(src) {
+  return rewritePaths(currentSource(), await mapAssets(src.others, readDataUrl));
+}
+
+function loadBrand() {
+  if (window.GENPRO_BRAND) return Promise.resolve(window.GENPRO_BRAND);
+  return new Promise((res) => {
+    const s = document.createElement('script');
+    s.src = 'assets/brand.js';
+    s.dataset.tool = '';
+    s.onload = () => res(window.GENPRO_BRAND || null);
+    s.onerror = () => res(null);
+    document.head.append(s);
+  });
+}
+
+// CSS only (never JS): drops comments + indentation. Breaks only if a CSS string holds "/*".
+const squeezeCss = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+
+async function buildShareHtml() {
+  const p = V.proto;
+  const html = await embedPrototype(p.src);
+  const brand = await loadBrand();
+
+  const doc = document.documentElement.cloneNode(true);
+  doc.removeAttribute('style'); // nav width set by the resizer
+  doc.querySelectorAll('[data-tool]').forEach((el) => el.remove());
+  const walker = document.createTreeWalker(doc, NodeFilter.SHOW_COMMENT);
+  const comments = [];
+  while (walker.nextNode()) comments.push(walker.currentNode);
+  comments.forEach((c) => c.remove());
+  doc.querySelector('body').removeAttribute('class');
+  // Rail keeps every button, all off except Inspect (their handlers live in the tool script, not in the file).
+  doc.querySelectorAll('.rail .ri').forEach((el) => {
+    if (el.id === 'btnInspect') return;
+    if (el.id === 'btnExport') return el.setAttribute('data-t-title', 'rail.export.tip.share'); // own Download (shareDownload)
+    el.classList.add('ri-off');
+    if (el.tagName === 'BUTTON') el.disabled = true;
+    el.removeAttribute('aria-expanded');
+  });
+  doc.querySelector('#navBody').innerHTML = '';
+  doc.querySelector('#stage').innerHTML = '';
+  doc.querySelector('#inspBody').innerHTML = '';
+  doc.querySelector('#cmBody').innerHTML = '';
+  ['cmFab', 'cmList', 'ctxMenu', 'gpPop'].forEach((id) => {
+    const el = doc.querySelector('#' + id);
+    if (id !== 'cmList') el.hidden = true; // cmList has no hidden state of its own (the box shows / hides it)
+    el.classList.remove('open', 'slide', 'slide-out', 'saved');
+    el.removeAttribute('style');
+  });
+
+  const style = doc.querySelector('style');
+  style.textContent = squeezeCss(style.textContent)
+    .replace('url("assets/background.png")', brand ? `url("${brand.background}")` : 'linear-gradient(135deg,#3a4150,#15171d)')
+    .replace('url("assets/background.jpg")', 'none');
+  const logo = doc.querySelector('.brand img');
+  if (brand) logo.setAttribute('src', brand.logo);
+  else logo.replaceWith(Object.assign(document.createElement('b'), { textContent: t('brand.name') }));
+  const icon = doc.querySelector('link[rel="icon"]');
+  if (brand?.favicon) icon.setAttribute('href', brand.favicon);
+  else icon.remove();
+
+  const core = doc.querySelector('#genpro-core');
+  // Texts travel inside the file (the exported page has no assets/texts.js next to it).
+  const texts = document.createElement('script');
+  texts.textContent = 'window.GENPRO_TEXTS=' + JSON.stringify(window.GENPRO_TEXTS || {}).replace(/</g, '\\u003c') + ';';
+  core.before(texts);
+  const data = document.createElement('script');
+  data.type = 'application/json';
+  data.id = 'genpro-share';
+  // "<" escaped: the payload must never close its <script> early.
+  // base = the notes as exported (.md text): a file sent back is diffed against it (importShareFile)
+  data.textContent = JSON.stringify({ name: p.name, docTitle: p.docTitle, manifest: p.manifest, html,
+    base: serializeNotes(V.notes, protoTitle()) }).replace(/</g, '\\u003c');
+  core.before(data);
+
+  return { html: '<!doctype html>\n' + doc.outerHTML, brand: !!brand };
+}
+
+async function exportShare() {
+  if (!V.proto || V.loading) return;
+  startLoading(t('stage.loading.export'));
+  try {
+    const out = await buildShareHtml();
+    download(fileBase() + '.html', out.html);
+    const warn = t('export.warn.nobrand');
+    if (!out.brand && !V.proto.warnings.includes(warn)) V.proto.warnings.push(warn);
+    stopLoading();
+  } catch (err) {
+    fail(err, t('export.err'));
+  }
+}
+
+
+/* ============================================================
+   Notes (tool side): Import .md, Save (overwrites index.html in the folder, else downloads).
+   ============================================================ */
+
+const currentSource = () => writeNotesBlock(V.proto.src.code, V.notes, protoTitle());
+
+/* Unsaved changes = notes that differ from the last save + code edits (text / delete) since then. */
+function dirtyCount() {
+  const a = V.notes, b = V.notesSaved;
+  let n = 0;
+  new Set([...a.keys(), ...b.keys()]).forEach((k) => { if (a.get(k) !== b.get(k)) n++; });
+  return n + codeDirty();
+}
+
+/* Orphan = note whose id matches no component: not written as data-gp="id" in the source
+   and not in the current DOM (covers ids built by a template, e.g. data-gp="a.item-${i}"). */
+function isOrphan(id) {
+  if (!V.proto) return false;
+  if (gpAttrRe(id).test(V.proto.src.source)) return false;
+  return !(INS.doc && INS.doc.querySelector(gpSel(id)));
+}
+
+/* Import = merge: per data-gp, lines not there yet are added at the end; nothing is removed or replaced.
+   (A .md sent back from an exported file holds the old lines too + the viewer's comments.) */
+function importNotes(text) {
+  const inc = parseNotes(text);
+  if (!inc.size) {
+    V.msg = t('foot.import.empty');
+  } else {
+    const { n, orphans } = mergeNotes(inc);
+    V.msg = !n ? t('foot.import.none') : t(orphans ? 'foot.import.done.orphans' : 'foot.import.done', { n, orphans });
+  }
+  renderInspect();
+}
+/* Adds the lines of inc (Map data-gp -> note body) not there yet. Returns { n: lines added, orphans: notes touched
+   whose data-gp matches no component }. */
+function mergeNotes(inc) {
+  let n = 0;
+  const touched = [];
+  inc.forEach((body, id) => {
+    const cur = noteParts(id);
+    const seen = new Set(cur.map(itemStr));
+    const add = noteItems(body).map(parseItem).filter((p) => { const k = itemStr(p); return !seen.has(k) && seen.add(k); });
+    if (!add.length) return;
+    n += add.length;
+    touched.push(id);
+    setNoteItems(id, [...cur, ...add]);
+  });
+  return { n, orphans: touched.filter(isOrphan).length };
+}
+
+/* A Download (as HTML) file sent back: merge only the lines added after export (diff against its base),
+   so lines removed since do not come back. No base (older file) = every new line. */
+function importShareFile(text) {
+  let d;
+  try { d = JSON.parse(SHARE_RE.exec(text)[2]); } catch (_) { return toast(t('share.in.err')); }
+  const cur = V.proto.manifest || {}, inc = d.manifest || {};
+  if (((cur.intent || '') !== (inc.intent || '') || (cur.title || '') !== (inc.title || ''))
+    && !confirm(t('share.in.mismatch', { file: inc.title || d.name || '?', cur: protoTitle() }))) return;
+  const base = parseNotes(typeof d.base === 'string' ? d.base : '');
+  const added = new Map();
+  readNotes(d.html || '').forEach((body, id) => {
+    const old = new Set(noteItems(base.get(id)).map((s) => itemStr(parseItem(s))));
+    const items = noteItems(body).filter((s) => !old.has(itemStr(parseItem(s))));
+    if (items.length) added.set(id, noteBody(items));
+  });
+  const { n, orphans } = mergeNotes(added);
+  renderInspect();
+  if (!n) return toast(t('share.in.none'), { kind: 'warn', ms: 3000 });
+  if (orphans) toast(t('share.in.orphans', { n, orphans }), { kind: 'warn', ms: 4000 });
+  else toastOk(t('share.in.done', { n }), 3000);
+}
+
+/* Save (button bottom-right / Ctrl+S), as often as wanted:
+   - folder handle (opened as a folder in Chrome / Edge) -> overwrite <folder>/index.html (notes live in its proto-notes);
+   - else (single file, other browser, no permission, write error) -> download index.html, as before. */
+async function saveSource() {
+  if (document.activeElement?.matches('textarea.ln-ed')) document.activeElement.blur(); // keep the line being typed
+  if (!V.proto || V.saving || !dirtyCount()) return;
+  const s = V.proto.src, entry = s.entry || 'index.html';
+  const src = currentSource(), notes = new Map(V.notes), depth = V.undo.length, code = s.code;
+  let wrote = false;
+  V.saving = true;
+  $('btnSave').classList.add('busy');
+  const spun = new Promise((r) => setTimeout(r, 400));
+  if (V.dir) {
+    try {
+      if (V.dir.requestPermission && (await V.dir.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('denied');
+      await writeFile(V.dir, entry, src);
+      wrote = true;
+    } catch (err) { /* not written -> download below */ }
+  }
+  await spun; // the spinner shows at least a moment, even when the write is instant
+  if (wrote) toastOk(t('save.done', { files: entry }), 3000);
+  else {
+    download(entry, src);
+    toast(t('save.dl'), { kind: 'warn', ms: 4500 });
+  }
+  V.saving = false;
+  $('btnSave').classList.remove('busy');
+  s.source = s.saved = src;
+  if (s.code === code) s.code = src; // no code edit while writing (else keep it: it shows as unsaved)
+  s.savedDepth = depth;
+  V.notesSaved = notes;
+  V.msg = null;
+  renderInspFoot();
+  if (wrote) { // green edge for 300ms
+    const box = $('actFab');
+    box.classList.add('saved');
+    setTimeout(() => box.classList.remove('saved'), 300);
+  }
+}
+
+/* ============================================================
+   Code edits (Edit mode): text, delete component, Ctrl+Z. Works on V.proto.src.code, never the live DOM.
+   Text edits are patched in place; deletes reload + replay the scenario. Manifest / notes blocks never touched.
+   ============================================================ */
+V.undo = [];       // previous versions of src.code
+V.pick = null;     // { el, text, hits[] }: the old text is found in several places, the PO picks one
+
+const MANIFEST_RE = /<script\b[^>]*\bid\s*=\s*["']?proto-manifest["']?[^>]*>[\s\S]*?<\/script\s*>/i;
+const SCRIPT_RE = /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi;
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const htmlEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const stripNotes = (s) => s.replace(NOTES_RE, '');
+
+function codeDirty() {
+  const s = V.proto?.src;
+  if (!s || stripNotes(s.code) === stripNotes(s.saved)) return 0;
+  return Math.max(1, Math.abs(V.undo.length - s.savedDepth));
+}
+
+/* [start, end) ranges of the source: blocks never edited (manifest, notes) and script blocks (JS context). */
+function ranges(code, re) {
+  const out = [];
+  re = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+  let m;
+  while ((m = re.exec(code))) out.push([m.index, m.index + m[0].length]);
+  return out;
+}
+const inRanges = (i, rs) => rs.some(([a, b]) => i >= a && i < b);
+const protectedRanges = (code) => [...ranges(code, MANIFEST_RE), ...ranges(code, NOTES_RE)]; // never edited
+const gpAttrRe = (id) => new RegExp(GP_ATTR + '\\s*=\\s*["\']' + escRe(id) + '["\']'); // data-gp="id" written in the code
+
+/* Every place where text is written literally in the code, as a whole string:
+   the nearest non-blank character before it is > " ' ` or } and after it < " ' ` or $.
+   (So "Mở" does not match inside "Mở khóa".) Also finds the HTML-escaped form (&amp; ...). */
+function findText(code, text) {
+  const skip = protectedRanges(code);
+  const scripts = ranges(code, SCRIPT_RE);
+  const hits = [];
+  [...new Set([text, htmlEsc(text)])].forEach((needle) => {
+    let i = -1;
+    while ((i = code.indexOf(needle, i + 1)) >= 0) {
+      if (inRanges(i, skip)) continue;
+      let a = i - 1; while (a >= 0 && /\s/.test(code[a])) a--;
+      let b = i + needle.length; while (b < code.length && /\s/.test(code[b])) b++;
+      if (!'>"\'`}'.includes(code[a] || '') || !'<"\'`$'.includes(code[b] || '')) continue;
+      if (hits.some((h) => h.i === i)) continue;
+      const ls = code.lastIndexOf('\n', i) + 1;
+      let le = code.indexOf('\n', i); if (le < 0) le = code.length;
+      hits.push({ i, len: needle.length, before: code[a], js: inRanges(i, scripts),
+        line: code.slice(0, i).split('\n').length, ctx: code.slice(ls, le).trim() });
+    }
+  });
+  return hits.sort((x, y) => x.i - y.i);
+}
+
+/* New text written the way its place in the code needs it. */
+function encodeText(text, hit) {
+  let t = text;
+  if (hit.before === '>' || hit.before === '}' || !hit.js) t = htmlEsc(t); // HTML text (also inside a JS template)
+  if (hit.js) t = t.replace(/\\/g, '\\\\').replace(/(['"`])/g, '\\$1').replace(/\$\{/g, '\\${');
+  else if (hit.before === '"' || hit.before === "'") t = t.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); // HTML attribute
+  return t;
+}
+
+/* live = { old, text, el } for a text edit shown without reloading (see applyText); null = reload the prototype. */
+function setCode(code, msg, reselect, live) {
+  V.undo.push({ code: V.proto.src.code, live: live ? { ...live, frame: V.frameNo } : null });
+  V.proto.src.code = code;
+  V.pick = null;
+  V.msg = msg;
+  if (!live) return reloadPrototype(reselect);
+  V.proto.html = rewritePaths(code, V.proto.src.map); // a later reload / Reset uses the new code
+  if (!live.el) V.live.push(live);
+  showText(live.old, live.text, live.el);
+  renderNav();
+  renderInspect();
+}
+
+/* ---------- Text edits without reloading (a reload would lose where the PO navigated) ----------
+   The running prototype still renders the old text: patch it on screen (V.live) until the next reload.
+   el = only that element (the old text was in several places in the code). */
+function showText(old, text, el) {
+  const doc = INS.doc;
+  if (!doc) return;
+  if (el) { if (el.isConnected) patchNodes(el, [{ old, text }]); return; }
+  patchNodes(doc.body, V.live);
+  if (doc._gpLive) return;
+  doc._gpLive = new MutationObserver((muts) => {
+    if (!V.live.length) return;
+    muts.forEach((m) => {
+      if (m.type === 'characterData') patchNodes(m.target, V.live);
+      else m.addedNodes.forEach((n) => patchNodes(n, V.live));
+    });
+  });
+  doc._gpLive.observe(doc.body, { childList: true, subtree: true, characterData: true });
+}
+/* Text nodes under root (root itself may be one) whose whole text = p.old → p.text, patches applied in order. */
+function patchNodes(root, patches) {
+  if (!root || !patches.length) return;
+  const nodes = [];
+  if (root.nodeType === 3) nodes.push(root);
+  else if (root.nodeType === 1) {
+    const w = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) nodes.push(w.currentNode);
+  }
+  nodes.forEach((n) => {
+    let v = n.nodeValue;
+    patches.forEach((p) => {
+      if (v.trim() === p.old) v = v.replace(p.old, () => p.text); // keeps the spaces around
+    });
+    if (v !== n.nodeValue) n.nodeValue = v;
+  });
+}
+
+/* Rebuild the frame from the current code; keep panel, mode, scenario and toggles. */
+function reloadPrototype(reselect) {
+  const p = V.proto;
+  p.html = rewritePaths(p.src.code, p.src.map);
+  p.missing = findMissing(p.html);
+  V.reselect = reselect || null;
+  renderNav();
+  mountFrame();
+}
+
+/* Plain text written into the code. One place = replace (true); several = the PO picks in the panel footer ('close');
+   none = 'notfound' (dynamic / built text); unchanged / empty = false. */
+function editText(el, value) {
+  const old = pureText(el);
+  const text = value.trim();
+  if (!old || text === old) return false;
+  V.pick = null;
+  if (!text) { V.msg = t('edit.text.empty'); renderInspect(); return false; }
+  const hits = findText(V.proto.src.code, old);
+  if (!hits.length) return 'notfound';
+  if (hits.length > 1) { V.pick = { el, old, text, hits }; V.msg = null; renderInspect(); return 'close'; }
+  applyText(hits[0], old, text, null); // one place in the code: every on-screen copy of it changes
+  return true;
+}
+
+/* "Sửa chữ" popover (core submitPop). The tool writes the code when it can; otherwise (mixed / built / dynamic text)
+   the change is kept as an [edit] line under the component's data-gp, for the agent. */
+function editFromPop(el, key, value) {
+  if (!V.edit) return false;
+  if (pureText(el)) {
+    const res = editText(el, value);
+    if (res !== 'notfound') return res;
+  }
+  const old = shownText(el);
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (!text || text === old) return false;
+  if (!key) { V.msg = t('edit.text.nokey', { old }); renderInspect(); return false; }
+  setNoteItems(key, [...noteParts(key), { kind: 'edit', text: `"${old}" → "${text}"`, at: makeAnchor(el, el.closest(GP_ANY)) }]);
+  V.msg = t('edit.text.agent', { old, text, id: key });
+  renderInspect();
+  return true;
+}
+
+const isScreenRoot = (el) => { const gp = el && el.getAttribute(GP_ATTR); return !!gp && !gp.includes('.'); };
+/* Right-click menu (core openCtxMenu): why "Sửa chữ" / "Xóa" cannot be used on el ('' = usable). */
+function ctxToolChecks(el) {
+  const shown = shownText(el);
+  return {
+    edit: isScreenRoot(el) ? t('ctx.edit.screen') : !shown ? t('ctx.edit.notext') : !pureText(el) && !noteKey(el) ? t('ctx.edit.nokey') : '',
+    del: deleteCheck(el).why || '',
+  };
+}
+
+/* el: only that element changes on screen (the PO picked one of several places in the code); null = every copy. */
+function applyText(hit, old, text, el) {
+  const code = V.proto.src.code;
+  setCode(code.slice(0, hit.i) + encodeText(text, hit) + code.slice(hit.i + hit.len),
+    t('edit.text.done', { old, text, line: hit.line }), INS.selGp, { old, text, el: el || null });
+}
+
+/* Index just after the ">" closing the tag that starts at i (quotes and ${...} skipped), or -1. */
+function tagEnd(code, i) {
+  let q = null, depth = 0;
+  for (let k = i + 1; k < code.length; k++) {
+    const c = code[k];
+    if (q) { if (c === q) q = null; continue; }
+    if (c === '"' || c === "'") q = c;
+    else if (c === '$' && code[k + 1] === '{') { depth++; k++; }
+    else if (c === '}' && depth) depth--;
+    else if (c === '>' && !depth) return k + 1;
+  }
+  return -1;
+}
+
+/* Source range of the element whose start tag holds the attribute at attrIdx; null = tags do not balance. */
+function elementRange(code, attrIdx) {
+  const start = code.lastIndexOf('<', attrIdx);
+  const m = start >= 0 && /^<([a-zA-Z][\w-]*)/.exec(code.slice(start, start + 64));
+  if (!m) return null;
+  const tag = m[1].toLowerCase();
+  const openEnd = tagEnd(code, start);
+  if (openEnd <= attrIdx) return null;
+  let end = -1;
+  if (VOID_TAGS.has(tag) || code[openEnd - 2] === '/') end = openEnd;
+  else {
+    const re = new RegExp('<(/?)' + escRe(tag) + '(?=[\\s>/])', 'gi');
+    re.lastIndex = openEnd;
+    let depth = 1, t;
+    while ((t = re.exec(code))) {
+      const e = tagEnd(code, t.index);
+      if (e < 0) return null;
+      if (t[1]) depth--; else if (code[e - 2] !== '/') depth++;
+      if (!depth) { end = e; break; }
+      re.lastIndex = e;
+    }
+  }
+  if (end < 0) return null;
+  // Sanity: the cut must not split a JS template string or leave other tags open / closed.
+  const body = code.slice(start, end);
+  if ((body.match(/`/g) || []).length % 2) return null;
+  const tagRe = /<(\/?)([a-zA-Z][\w-]*)/g;
+  let bal = 0, x;
+  while ((x = tagRe.exec(body))) {
+    if (x[1]) { bal--; continue; }
+    const e = tagEnd(body, x.index);
+    if (e < 0) return null;
+    if (!VOID_TAGS.has(x[2].toLowerCase()) && body[e - 2] !== '/') bal++;
+  }
+  if (bal) return null;
+  // Whole lines: take the indentation and the line break too.
+  const ls = code.lastIndexOf('\n', start - 1) + 1;
+  let le = code.indexOf('\n', end); if (le < 0) le = code.length;
+  if (!code.slice(ls, start).trim() && !code.slice(end, le).trim()) return [ls, Math.min(le + 1, code.length)];
+  return [start, end];
+}
+
+/* Can this element be cut out of the code? Rules (intent): needs data-gp written exactly once in the code;
+   unbalanced tags = refuse. Returns { gp, range } or { why: reason text }. */
+function deleteCheck(el) {
+  const gp = el && el.getAttribute(GP_ATTR);
+  if (!gp) return { why: t('del.nogp') };
+  if (!gp.includes('.')) return { why: t('del.screen') }; // screen root (data-gp="<screen>"): never cut a whole screen by a click
+  const code = V.proto.src.code, skip = protectedRanges(code);
+  const at = ranges(code, gpAttrRe(gp)).map(([a]) => a).filter((i) => !inRanges(i, skip));
+  if (!at.length) return { why: t('del.notfound', { id: gp }) };
+  if (at.length > 1) return { why: t('del.dup', { id: gp, n: at.length }) };
+  const range = elementRange(code, at[0]);
+  return range ? { gp, range } : { why: t('del.unbalanced', { id: gp }) };
+}
+
+/* Right-click menu / Delete key. A loop (one code piece, N items on screen) asks with N. */
+function deleteComponent() {
+  const el = INS.sel;
+  if (!el || !V.edit) return;
+  const chk = deleteCheck(el);
+  if (chk.why) { V.msg = chk.why; return renderInspect(); }
+  const { gp, range: r } = chk, code = V.proto.src.code;
+  const n = INS.doc.querySelectorAll(gpSel(gp)).length;
+  const ask = n > 1 ? t('del.confirm.loop', { id: gp, n }) : t('del.confirm.one', { id: gp });
+  if (!confirm(ask + '\n\n' + t('del.confirm.tail'))) return;
+  setCode(code.slice(0, r[0]) + code.slice(r[1]), t(n > 1 ? 'del.done.loop' : 'del.done', { id: gp, n }));
+  INS.sel = null;
+  INS.selGp = null;
+  renderInspect();
+}
+
+function undoCode() {
+  if (!V.proto || !V.undo.length) return;
+  const u = V.undo.pop();
+  V.proto.src.code = u.code;
+  V.pick = null;
+  V.msg = t(V.undo.length ? 'undo.done.left' : 'undo.done', { n: V.undo.length });
+  // Undo a text edit made in this same document: put the old text back in place, no reload (keeps where the PO is).
+  if (u.live && u.live.frame === V.frameNo) {
+    V.proto.html = rewritePaths(u.code, V.proto.src.map);
+    const i = V.live.indexOf(V.live.find((p) => p.old === u.live.old && p.text === u.live.text));
+    if (i >= 0) V.live.splice(i, 1);
+    if (u.live.el) { if (u.live.el.isConnected) patchNodes(u.live.el, [{ old: u.live.text, text: u.live.old }]); }
+    else if (INS.doc) patchNodes(INS.doc.body, [{ old: u.live.text, text: u.live.old }]);
+    renderNav();
+    renderInspect();
+    return;
+  }
+  reloadPrototype(INS.selGp);
+}
+
+/* Keys (viewer window + prototype frame). Typing in a box keeps its own Delete / Ctrl+Z. */
+function onToolKey(e) {
+  if (!V.proto) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyS') { // Save, also while typing
+    e.preventDefault();
+    e.stopPropagation();
+    saveSource();
+    return;
+  }
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyZ' && V.undo.length) {
+    e.preventDefault();
+    e.stopPropagation();
+    undoCode();
+  } else if (e.key === 'Delete' && V.edit && INS.sel) {
+    e.preventDefault();
+    e.stopPropagation();
+    deleteComponent();
+  }
+}
+window.addEventListener('keydown', onToolKey, true);
+
+/* Save + Import .md: slide in when a prototype appears. Save enabled = unsaved changes, badge = count. */
+function renderActions() {
+  const box = $('actFab');
+  if (V.proto && box.hidden) { box.hidden = false; box.classList.add('slide'); }
+  else if (!V.proto) { box.hidden = true; box.classList.remove('slide'); }
+  const n = V.proto ? dirtyCount() : 0;
+  $('btnSave').disabled = !n;
+  $('saveBadge').textContent = n ? String(n) : '';
+  box.classList.toggle('dirty', !!n);
+}
+$('btnMdIn').onclick = () => $('inMd').click();
+
+async function writeFile(dir, name, text) {
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(text);
+  await w.close();
+}
+$('btnSave').onclick = () => saveSource();
+
+function renderInspFoot() {
+  renderActions();
+  const foot = $('inspFoot');
+  if (!V.proto || !V.inspect) { foot.innerHTML = ''; return; }
+  if (V.pick && (V.pick.el !== INS.sel || !V.edit)) V.pick = null; // selection changed: the question is gone
+  const n = dirtyCount();
+  const orphans = [...V.notes.keys()].filter(isOrphan);
+  let h = '';
+  if (V.msg) h += `<p class="foot-msg">${esc(V.msg)}</p>`;
+  if (V.pick) {
+    h += `<div class="msg warn"><b>${esc(t('foot.pick.title', { old: V.pick.old, n: V.pick.hits.length }))}</b>${esc(t('foot.pick.body', { text: V.pick.text }))}
+      ${V.pick.hits.map((x, i) => `<button class="pick" data-pick="${i}"><b>${esc(t('foot.pick.line', { n: x.line }))}</b>${esc(x.ctx.length > 140 ? x.ctx.slice(0, 140) + '…' : x.ctx)}</button>`).join('')}
+      <button class="pick" id="btnPickNo">${esc(t('foot.pick.cancel'))}</button></div>`;
+  }
+  if (orphans.length) {
+    h += `<div class="msg warn"><b>${esc(t('foot.orphans.title', { n: orphans.length }))}</b>${esc(t('foot.orphans.body'))}
+      <ul>${orphans.map((o) => `<li>${esc(o)}</li>`).join('')}</ul></div>`;
+  }
+  if (n) h += `<p class="foot-dirty">${esc(t('foot.dirty', { n }))}</p>`;
+  foot.innerHTML = h;
+  foot.querySelectorAll('[data-pick]').forEach((b) => {
+    b.onclick = () => { const p = V.pick; applyText(p.hits[+b.dataset.pick], p.old, p.text, p.el); };
+  });
+  if ($('btnPickNo')) $('btnPickNo').onclick = () => { V.pick = null; renderInspFoot(); };
+}
+
+$('inMd').onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) importNotes(await f.text());
+};
+
+// Unsaved changes: closing the tab / F5 / the logo button asks first.
+window.addEventListener('beforeunload', (e) => {
+  if (V.proto && dirtyCount()) { e.preventDefault(); e.returnValue = ''; }
+});
+</script>
+</body>
+</html>
