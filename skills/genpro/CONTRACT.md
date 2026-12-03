@@ -1,7 +1,6 @@
 # Prototype Contract
 
-What a prototype must be to open in GenPro (`viewer/Genpro.html` of the genpro repo). Reader: the agent. `starter/index.html` already
-implements manifest + bridge + data-gp: copy it, never rewrite those parts.
+What a prototype must be to open in GenPro (`genpro-studio/Genpro.html` of the genpro repo). Reader: the agent. `starter/index.html` already implements manifest + bridge + data-gp: copy it, never rewrite those parts.
 
 ## Rules
 
@@ -19,15 +18,15 @@ implements manifest + bridge + data-gp: copy it, never rewrite those parts.
 
 ## Manifest (`<script type="application/json" id="proto-manifest">` in `<head>`)
 
-| Field         | Req. | Value                                                                                   |
-| ------------- | ---- | --------------------------------------------------------------------------------------- |
-| `title`       | yes  | Prototype name.                                                                         |
-| `intent`      | no   | Reference id (ticket, change id) or empty.                                              |
-| `device`      | yes  | `mobile` (393 × 852). `web` is reserved, not supported yet.                             |
-| `source`      | no   | Design source (Figma node, existing screens) or `none`.                                 |
-| `note`        | no   | One short sentence.                                                                     |
+| Field           | Req. | Value                                                                                                                             |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `title`       | yes  | Prototype name.                                                                                                                   |
+| `intent`      | no   | Reference id (ticket, change id) or empty.                                                                                        |
+| `device`      | yes  | `mobile` (393 × 852). `web` is reserved, not supported yet.                                                                  |
+| `source`      | no   | Design source (Figma node, existing screens) or `none`.                                                                         |
+| `note`        | no   | One short sentence.                                                                                                               |
 | `scenarios[]` | yes  | `{id, title, desc}`; `id` = `SC-xx` (from the source doc, else numbered from 01), `desc` = short steps (`A → B → C`). |
-| `toggles[]`   | no   | Simulations `{id, label, default}`; `default` = `false` if omitted.                     |
+| `toggles[]`   | no   | Simulations `{id, label, default}`; `default` = `false` if omitted.                                                         |
 
 ## Bridge (`window.PROTO`)
 
@@ -76,11 +75,11 @@ into `proto-notes` first (per `data-gp`, no duplicates), then work from `proto-n
 - Anchor `@` = one element inside that component: `@"text"` = the element showing exactly that text (`#2` = 2nd one);
   `@pos(4/3)` = 4th child → its 3rd child (HTML elements, from 1). Written by GenPro only: never add or change one.
 
-| Line                    | Agent action                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `[rule]` / no prefix    | Business rule / NFR for the spec. Never change the prototype for it; keep the line.                       |
-| `[comment]`             | Change the prototype as asked, at that component (anchored → that element only, unless it says "all").    |
-| `[edit] "old" → "new"`  | Replace that text in that component (GenPro could not edit it in code itself).                            |
+| Line                      | Agent action                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `[rule]` / no prefix    | Business rule / NFR for the spec. Never change the prototype for it; keep the line.                     |
+| `[comment]`             | Change the prototype as asked, at that component (anchored → that element only, unless it says "all"). |
+| `[edit] "old" → "new"` | Replace that text in that component (GenPro could not edit it in code itself).                          |
 
 - Done → delete the line; a `###` left with no lines → delete it. Left in place, it gets redone next time.
 - Not doable (unclear, contradicts a `[rule]` or the requirement source) → keep the line, report why.

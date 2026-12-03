@@ -1,5 +1,5 @@
 {
   "name": "genpro",
-  "description": "Build clickable HTML prototypes with Claude and review them in GenPro: scenarios, toggles, inspect, comments, rules, export as one HTML file.",
+  "description": "Prototype at ease.",
   "version": "0.1.0"
 }

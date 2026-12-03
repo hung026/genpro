@@ -83,7 +83,7 @@ window.GENPRO_TEXTS = {
 
   /* ===== Download (as HTML) ===== */
   "export.err": "Download (as HTML) lỗi: ",
-  "export.warn.nobrand": "Download (as HTML): thiếu assets/brand.js → file xuất dùng nền + logo mặc định. Chạy: bash viewer/build-brand.sh",
+  "export.warn.nobrand": "Download (as HTML): thiếu assets/brand.js → file xuất dùng nền + logo mặc định. Chạy: bash genpro-studio/build-brand.sh",
 
   /* ===== Panel Inspect: khung ===== */
   "insp.title": "Inspect",

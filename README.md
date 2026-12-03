@@ -1,73 +1,51 @@
 # GenPro
 
-Tool dựng và review prototype HTML bấm được:
+A tool to build and review clickable HTML prototypes:
 
-- **Claude dựng prototype** (skill `genpro`) → 1 folder `index.html` + `assets/`.
-- **Người review mở bằng GenPro** (`viewer/Genpro.html`) → chạy theo kịch bản, bật giả lập, comment, ghi rule, sửa chữ → Save vào lại `index.html`.
-- **Claude áp dụng comment** → chạy lại skill `genpro` trên folder đó.
-
-Không cần server, không cần cài Node / Python. Chỉ cần Claude Code (để dựng) và Chrome / Edge (để xem).
+- **Claude builds the prototype** (skill `genpro`) → one folder with `index.html` + `assets/`.
+- **Reviewers open it in GenPro** (`genpro-studio/Genpro.html`) → interact + comment → Save back into `index.html`.
+- **Claude applies the comments** → run the `genpro` skill again on the same folder.
 
 ---
 
-## Cài đặt (1 lần / máy)
+## Install (once per machine)
 
-Trong Claude Code:
+In Claude Code:
 
 ```
 /plugin marketplace add hung026/genpro
 /plugin install genpro@genpro
 ```
 
-Repo private → máy đó phải có quyền đọc repo trên GitHub (git đã đăng nhập).
-
-Cập nhật bản mới: `/plugin marketplace update genpro`.
+Update to the latest version: `/plugin marketplace update genpro`.
 
 ---
 
-## Dùng
+## Usage
 
-1. Nói với Claude: "làm prototype cho <tính năng>, kịch bản trong <file / mô tả>". Claude hỏi folder đích nếu repo chưa quy định (mặc định gợi ý `prototypes/<tên>/`).
-2. Mở `viewer/Genpro.html` bằng Chrome / Edge → Upload → **Mở folder** → chọn folder prototype. Claude báo đường dẫn đầy đủ của file viewer ở cuối mỗi lần dựng.
-3. Review → **Save**:
-   - Chrome / Edge mở bằng folder → ghi đè thẳng `index.html`.
-   - Trình duyệt khác → tải `index.html` mới về, chép đè vào folder.
-4. Nói với Claude: "sửa theo comment" → Claude làm các comment còn trong file.
-5. Gửi người ngoài: **Download** → 1 file HTML duy nhất; người nhận mở thẳng, comment rồi gửi lại; thả file đó vào GenPro để gộp comment.
-
-Dùng không cần Claude Code: chỉ tải folder `viewer/` về và mở `Genpro.html`. Agent khác (Cursor, Copilot...) dựng prototype bằng cách đọc `skills/genpro/CONTRACT.md` + copy `skills/genpro/starter/`.
-
-Tính năng chi tiết của viewer: [viewer/FEATURES.md](viewer/FEATURES.md).
+1. Tell Claude: "build a prototype for <feature>, scenarios in <file / description>". Claude asks for the target folder if the repo does not define one (default suggestion: `genpro-output/<kebab-slug>/`).
+2. Open `genpro-studio/Genpro.html` in Chrome / Edge → Upload → **Open folder** → pick the prototype folder.
+3. Review + comment → **Save**.
+4. Tell Claude: "apply the comments" → Claude works through the comments left in the file.
+5. Share with others: **Download** → a single HTML file; the recipient opens it directly, comments, and sends it back; drop that file into GenPro to merge the comments.
 
 ---
 
-## Gắn vào quy trình của từng repo
-
-Skill chỉ cần 2 thứ: **folder đích** + **danh sách kịch bản**. Repo nào có quy trình riêng thì ghi vào CLAUDE.md / rules của repo đó, ví dụ:
-
-```
-Prototype → skill genpro; folder = docs/changes/<id>/design; kịch bản = Key scenarios (SC-xx) trong intent.md;
-chỉ dựng khi intent có status: accepted.
-```
-
----
-
-## Cấu trúc
+## Structure
 
 ```
 .claude-plugin/
-  plugin.json          # khai báo plugin
-  marketplace.json     # cho phép /plugin marketplace add trỏ thẳng vào repo này
+  plugin.json          # plugin declaration
+  marketplace.json     # lets /plugin marketplace add point straight at this repo
 skills/genpro/
-  SKILL.md             # hướng dẫn cho Claude
-  CONTRACT.md          # luật prototype phải theo (manifest, data-gp, notes)
-  check.sh             # kiểm tra prototype theo CONTRACT
-  starter/             # khung prototype mới
-viewer/
-  Genpro.html          # mở file này trên trình duyệt
-  FEATURES.md          # danh sách tính năng
-  assets/              # nền, logo, câu chữ giao diện (texts.js), brand.js cho file Download
-  build-brand.sh       # tạo lại brand.js sau khi đổi nền / logo
+  SKILL.md             # instructions for Claude
+  CONTRACT.md          # rules a prototype must follow (manifest, data-gp, notes)
+  check.sh             # checks a prototype against CONTRACT
+  starter/             # template for a new prototype
+genpro-studio/
+  Genpro.html          # open this file in the browser
+  assets/              # background, logo, UI copy (texts.js), brand.js for the Download file
+  build-brand.sh       # rebuilds brand.js after changing the background / logo
 ```
 
-Đổi nền / logo: thay file trong `viewer/assets/` → chạy `bash viewer/build-brand.sh` (PowerShell: `& "C:\Program Files\Git\bin\bash.exe" viewer/build-brand.sh`) → commit cả `brand.js`.
+Change the background / logo: replace the files in `genpro-studio/assets/` → run `bash genpro-studio/build-brand.sh` (PowerShell: `& "C:\Program Files\Git\bin\bash.exe" genpro-studio/build-brand.sh`) → commit `brand.js` too.

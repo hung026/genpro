@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "genpro",
-      "description": "Build clickable HTML prototypes with Claude and review them in GenPro.",
+      "description": "Prototype at ease.",
       "source": "./"
     }
   ]

@@ -12,12 +12,12 @@ All paths below are relative to this skill's base directory (`<skill>`):
 - `<skill>/CONTRACT.md` = every rule the prototype must follow (incl. how to apply notes). Read it fresh each time.
 - `<skill>/starter/` = the only starting point for a new prototype.
 - `<skill>/check.sh` = contract check.
-- `<skill>/../../viewer/Genpro.html` = the viewer the user opens (resolve to an absolute path when reporting).
+- `<skill>/../../genpro-studio/Genpro.html` = the viewer the user opens (resolve to an absolute path when reporting).
 
 ## Inputs (missing → ask, never invent)
 
 1. **Target folder** for the prototype. The project's own instructions (CLAUDE.md, rules) may fix it → use that;
-   otherwise ask once, suggest `prototypes/<kebab-slug>/`.
+   otherwise ask once, suggest `genpro-output/<kebab-slug>/` (at the repo root).
 2. **Scenarios**: the flows to click through. Take them from the requirement source the user points to (doc, ticket,
    chat). Source has ids (`SC-xx`) → keep them; else number `SC-01`, `SC-02`... in source order. None found → ask.
    Never invent scenarios.
@@ -42,5 +42,5 @@ Project instructions that add preconditions (e.g. "requirement must be approved 
    `WARN` → fix, or keep it and say why in the report.
 6. **Stop + report:** folder path, scenarios, toggles, note lines done / kept (why), mismatches with the requirement
    source, and what could not be verified (GenPro cannot be opened from here → status = "built", not "verified").
-   Next step for the user: open `<absolute path of viewer/Genpro.html>` in Chrome / Edge → Upload → "Mở folder" →
+   Next step for the user: open `<absolute path of genpro-studio/Genpro.html>` in Chrome / Edge → Upload → "Mở folder" →
    `<target folder>`. Do not edit requirement docs or commit unless the project's instructions say so.
