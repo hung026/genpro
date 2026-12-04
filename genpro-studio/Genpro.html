@@ -1927,8 +1927,9 @@ async function loadFiles(rawFiles, dirHandle) {
       name = [...firsts][0];
       files = files.map((f) => ({ ...f, path: f.path.slice(name.length + 1) }));
     }
-    // note/ = old note_N.md files (GenPro no longer writes them): not part of the prototype.
-    files = files.filter((f) => !f.path.startsWith('note/'));
+    // note/ = old note_N.md files (GenPro no longer writes them), input.md = the brief the skill builds from:
+    // not part of the prototype.
+    files = files.filter((f) => !f.path.startsWith('note/') && f.path.toLowerCase() !== 'input.md');
 
     const htmls = files.filter((f) => HTML_EXT.includes(extOf(f.path)) && !f.path.includes('/'));
     if (!htmls.length) throw new Error(t('load.err.nohtml'));

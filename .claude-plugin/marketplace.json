@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "genpro",
+  "name": "hnd-plugin-official",
   "description": "GenPro prototype tool",
   "owner": { "name": "hung026" },
   "plugins": [

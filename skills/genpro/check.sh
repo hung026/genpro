@@ -23,7 +23,7 @@ fi
 for f in "$dir"/* "$dir"/.[!.]*; do
   [ -e "$f" ] || continue
   case "$(basename "$f")" in
-    *.html|assets|note|*.css|*.js) ;;
+    *.html|assets|note|input.md|*.css|*.js) ;;
     *) warn "unexpected file at folder root: $(basename "$f")" ;;
   esac
 done

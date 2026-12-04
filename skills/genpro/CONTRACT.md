@@ -4,7 +4,8 @@ What a prototype must be to open in GenPro (`genpro-studio/Genpro.html` of the g
 
 ## Rules
 
-1. Folder = exactly one `.html` (`index.html`) + `assets/`. No other files (an old `note/` folder is ignored).
+1. Folder = exactly one `.html` (`index.html`) + `assets/` + optional `input.md` (the brief, see `INPUT.md`; GenPro
+   ignores it). No other files (an old `note/` folder is ignored).
 2. Single page: screens switch by JS, no links to other HTML files.
 3. File paths are whole literal strings from the folder root (`"assets/boy.png"`): no concatenation, no `../`. GenPro
    finds these exact strings to swap in the real files. `https://` URLs (fonts, images) are fine.
