@@ -15,31 +15,19 @@ Type these commands in Claude Code.
 
 **Install** (once per machine):
 
-| Step | Command | What it does |
-|---|---|---|
-| 1 | `/plugin marketplace add hung026/genpro` | Tells Claude Code where to find GenPro (the GitHub repo). Installs nothing yet. |
-| 2 | `/plugin install genpro@hnd-plugin-official` | Downloads and installs the plugin, including the `genpro` skill. |
-| 3 | `/reload-plugins` | Loads the plugin into the current session. Starting a new session does the same. |
+| Step | Command                                        | What it does                                                                     |
+| ---- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1    | `/plugin marketplace add hung026/genpro`     | Tells Claude Code where to find GenPro (the GitHub repo). Installs nothing yet.  |
+| 2    | `/plugin install genpro@hnd-plugin-official` | Downloads and installs the plugin, including the `genpro` skill.               |
+| 3    | `/reload-plugins`                            | Loads the plugin into the current session. Starting a new session does the same. |
 
 **Update** (when a new version is released):
 
-| Step | Command | What it does |
-|---|---|---|
-| 1 | `/plugin marketplace update hnd-plugin-official` | Refreshes the list from GitHub, so Claude Code sees the new version. |
-| 2 | `/plugin update genpro@hnd-plugin-official` | Replaces your installed copy with the new version. |
-| 3 | `/reload-plugins` | Loads the new version into the current session. Starting a new session does the same. |
-
-In `genpro@hnd-plugin-official`, the first name is the plugin (`name` in `plugin.json`) and the second is the marketplace (`name` in `marketplace.json`, the source added in Install step 1).
-
-**Installed before the marketplace was renamed** (you see `genpro@genpro`)? Move once:
-
-```
-/plugin uninstall genpro@genpro
-/plugin marketplace remove genpro
-/plugin marketplace add hung026/genpro
-/plugin install genpro@hnd-plugin-official
-/reload-plugins
-```
+| Step | Command                                            | What it does                                                                          |
+| ---- | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 1    | `/plugin marketplace update hnd-plugin-official` | Refreshes the list from GitHub, so Claude Code sees the new version.                  |
+| 2    | `/plugin update genpro@hnd-plugin-official`      | Replaces your installed copy with the new version.                                    |
+| 3    | `/reload-plugins`                                | Loads the new version into the current session. Starting a new session does the same. |
 
 ---
 
@@ -55,8 +43,8 @@ In `genpro@hnd-plugin-official`, the first name is the plugin (`name` in `plugin
 
 ## Usage
 
-1. Tell Claude: "build a prototype for <feature>, requirement in <file / description>". Claude asks for the target folder if the repo does not define one (default suggestion: `genpro-output/<kebab-slug>/`).
-2. Claude writes `<folder>/input.md` (template: `skills/genpro/INPUT.md`). If the requirement leaves open questions, Claude stops and asks them; answer → Claude goes on. (Only want the input? Say "write the prototype input for <feature>".)
+1. Tell Claude: "build a prototype for <feature></feature>, requirement in <file / description>". Claude asks for the target folder if the repo does not define one (default suggestion: `genpro-output/<kebab-slug>/`).
+2. Claude writes `<folder>/input.md` (template: `skills/genpro/INPUT.md`). If the requirement leaves open questions, Claude stops and asks them; answer → Claude goes on. (Only want the input? Say "write the prototype input for <feature></feature>".)
 3. Claude builds the prototype from the input.
 4. Open `genpro-studio/Genpro.html` in Chrome / Edge → Upload → **Open folder** → pick the prototype folder.
 5. Review + comment → **Save**.
