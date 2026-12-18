@@ -13,24 +13,24 @@ A tool to build and review clickable HTML prototypes:
 
 Each command below runs in one of two places:
 
-- **Terminal** = PowerShell, or the VS Code terminal (`` Ctrl+` ``), in any folder. Commands start with `claude`.
+- **Terminal** = PowerShell, or the VS Code terminal (``Ctrl+` ``), in any folder. Commands start with `claude`.
 - **Claude Code chat** = the box where you type messages to Claude. Commands start with `/`; they do not work in PowerShell.
 
 **Install** (once per machine):
 
-| Step | Where            | Command                                             | What it does                                                                     |
-| ---- | ---------------- | --------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 1    | Terminal         | `claude plugin marketplace add hung026/genpro`      | Tells Claude Code where to find GenPro (the GitHub repo). Installs nothing yet.  |
-| 2    | Terminal         | `claude plugin install genpro@hnd-plugin-official`  | Downloads and installs the plugin, including the `buildy` skill.                 |
-| 3    | Claude Code chat | `/reload-plugins`                                   | Loads the plugin into the current session. Starting a new session does the same. |
+| Step | Where            | Command                                              | What it does                                                                     |
+| ---- | ---------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1    | Terminal         | `claude plugin marketplace add hung026/genpro`     | Tells Claude Code where to find GenPro (the GitHub repo). Installs nothing yet.  |
+| 2    | Terminal         | `claude plugin install genpro@hnd-plugin-official` | Downloads and installs the plugin, including the `buildy` skill.               |
+| 3    | Claude Code chat | `/reload-plugins`                                  | Loads the plugin into the current session. Starting a new session does the same. |
 
 **Update** (when a new version is released):
 
-| Step | Where            | Command                                                 | What it does                                                                          |
-| ---- | ---------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 1    | Terminal         | `claude plugin marketplace update hnd-plugin-official`  | Refreshes the list from GitHub, so Claude Code sees the new version.                  |
-| 2    | Terminal         | `claude plugin update genpro@hnd-plugin-official`       | Replaces your installed copy with the new version.                                    |
-| 3    | Claude Code chat | `/reload-plugins`                                       | Loads the new version into the current session. Starting a new session does the same. |
+| Step | Where            | Command                                                  | What it does                                                                          |
+| ---- | ---------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 1    | Terminal         | `claude plugin marketplace update hnd-plugin-official` | Refreshes the list from GitHub, so Claude Code sees the new version.                  |
+| 2    | Terminal         | `claude plugin update genpro@hnd-plugin-official`      | Replaces your installed copy with the new version.                                    |
+| 3    | Claude Code chat | `/reload-plugins`                                      | Loads the new version into the current session. Starting a new session does the same. |
 
 **Check:** type `/` in the Claude Code chat → the skill shows as `genpro:buildy`.
 
@@ -42,13 +42,7 @@ Each command below runs in one of two places:
 
 1. Make your changes.
 2. Increase `version` in `.claude-plugin/plugin.json` (e.g. `0.1.0` → `0.1.1`).
-3. Commit and push to GitHub. In the terminal, at the root of this repo:
-
-   ```
-   git add -A
-   git commit -m "<what changed>"
-   git push
-   ```
+3. Commit and push to GitHub.
 4. To get the new version on your own machine, follow **Update** above.
 
 ---
