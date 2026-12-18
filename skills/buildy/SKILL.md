@@ -1,8 +1,8 @@
 ---
-name: genpro
+name: buildy
 description: Use whenever a clickable HTML prototype must be planned, built or changed so that it opens in GenPro (the prototype viewer shipped with this plugin) - from writing its input (screens, scenarios, toggles) out of a requirement, to building it, to applying the review notes GenPro saved into it. Triggers - "genpro", "gen prototype", "làm prototype", "dựng prototype", "tạo prototype", "sửa prototype", "viết input prototype", "viết input cho genpro", "viết kịch bản prototype", "thêm kịch bản vào prototype", "sửa theo comment", "làm theo comment", "đọc file notes .md", "build the HTML prototype". Use it even if the user does not name GenPro.
 ---
-# genpro
+# buildy
 
 Requirement (doc or chat) → `input.md` → prototype folder that opens in GenPro → stop for
 user review.
