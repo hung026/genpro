@@ -13,8 +13,10 @@
 :root{
   --font:"Helvetica Neue",Helvetica,-apple-system,BlinkMacSystemFont,Arial,"Segoe UI",sans-serif;
   --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
-  /* glass (Figma "My space" window): white 16% fill + 1px white 22% edge + blur 15 */
-  --glass:rgba(255,255,255,.16);
+  /* glass: near-clear white gradient + light blur, so the background stays recognisable through it */
+  --glass:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 40%,rgba(255,255,255,.07));
+  /* edge of the big windows (shell, rail, Inspect): a barely visible hairline, slightly lit at two opposite corners */
+  --glass-rim:linear-gradient(145deg,rgba(255,255,255,.30),rgba(255,255,255,.07) 35%,rgba(255,255,255,.04) 65%,rgba(255,255,255,.22));
   --glass-edge:rgba(255,255,255,.22);
   --frame-r:32px;
   --gap:12px;
@@ -23,12 +25,12 @@
   --glass-line:rgba(255,255,255,.10);
   --glass-hi:rgba(255,255,255,.05);
   --glass-sel:rgba(255,255,255,.10);
-  --blur:blur(15px);
+  --blur:blur(11px) saturate(1.35);
   --shadow:0 24px 60px rgba(0,0,0,.22);
   --brand-h:76px;             /* shell header = logo row: logo sits lower from the top edge, panels start lower */
   --pgap:8px;                 /* gap between the inner panels (Figma: 8px) */
   --panel-r:16px;             /* inner panel radius (Figma: 16) */
-  --panel:rgba(0,0,0,.2);     /* inner panel fill (Figma: black 20%) */
+  --panel:rgba(8,18,28,.26);  /* inner panel fill: navy tint */
   --shell-pad:28px;
   --cm-w0:68px; --cm-w:300px; --cm-h:300px; /* comment box: slim / open width, open height */
   --rail-left:112px; --rail-w:56px; --rail-open:140px;
@@ -54,8 +56,12 @@ body{font-family:var(--font);color:var(--t1);overflow:hidden;-webkit-font-smooth
 body::before{content:"";position:fixed;inset:0;background:rgba(0,0,0,.08);pointer-events:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
 /* glass (common): tinted fill + blur + edge + shadow; boxes floating over the prototype set background:var(--float) */
-.glass{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-edge);position:relative;
+.glass{background:var(--glass) border-box;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-edge);position:relative;
   box-shadow:var(--shadow)}
+/* big windows: the gradient rim replaces the flat border (mask keeps only a 1px ring) */
+.shell,.rail,.insp{border:0}
+.shell::after,.rail::after,.insp::after{content:"";position:absolute;inset:0;z-index:1;padding:1px;border-radius:inherit;pointer-events:none;background:var(--glass-rim);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 
 /* .win = [rail (floats, left)] [shell = logo + nav + stage in ONE glass window] [Inspect (own short window, on demand)] */
 .win{position:relative;display:flex;align-items:center;gap:var(--gap);height:100vh;
@@ -115,8 +121,8 @@ body.insp-closing .insp{animation:insp-out var(--dur-panel) var(--ease) both}
 /* ---------- shell: ONE glass window holding logo + navigation + stage (Figma "Window") ---------- */
 .shell{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;border-radius:var(--frame-r);padding:0 var(--shell-pad) var(--shell-pad)}
 .shell-body{flex:1;min-height:0;display:flex;gap:var(--pgap)}
-/* inner panels: flat black 20% on the glass, no blur of their own (Figma "Panel") */
-.panel{background:var(--panel);border-radius:var(--panel-r)}
+/* inner panels: navy tint on the glass + lit top edge, no blur of their own */
+.panel{background:var(--panel);border-radius:var(--panel-r);box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
 
 /* ---------- left navigation ---------- */
 .nav-col{flex:none;width:var(--nav-w);display:flex;flex-direction:column;min-height:0;position:relative}
@@ -141,13 +147,15 @@ body.insp-closing .insp{animation:insp-out var(--dur-panel) var(--ease) both}
 .meta code{font-family:var(--mono);font-size:11.5px}
 /* every section after the title opens with a short divider (.sep-t; line sits 16px from the nav edges) */
 .sec-h{font-size:12px;font-weight:600;color:var(--t3);margin:18px 4px 8px;padding-top:18px;--sep-inset:-4px}
-.sc{display:block;width:100%;border-radius:14px;padding:10px 12px;margin-bottom:4px;font-size:12px;line-height:17px;color:var(--t2);transition:background .15s}
+.sc{display:block;width:100%;border-radius:22px;padding:11px 16px;margin-bottom:4px;font-size:12px;line-height:17px;color:var(--t2);transition:background .15s}
 .sc b{display:block;font-size:13.5px;font-weight:600;color:var(--t1)}
 .sc .desc{display:none;margin-top:3px}
 .sc.on .desc{display:block}
 .sc b span{font-family:var(--mono);font-size:11.5px;color:var(--accent);margin-right:6px}
 .sc:hover{background:var(--glass-hi)}
-.sc.on{background:var(--glass-sel)}
+/* selected scenario = raised blue pill */
+.sc.on{background:linear-gradient(180deg,#2e5878,#24475f);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 24px rgba(2,8,16,.4)}
+.sc.on b span{color:#cfe6ff}
 .tg{display:flex;align-items:center;gap:10px;width:100%;padding:8px 6px;border-radius:12px;font-size:13px;line-height:18px}
 .tg:hover{background:var(--glass-hi)}
 .sw{width:34px;height:20px;border-radius:999px;background:rgba(255,255,255,.22);position:relative;flex:none;transition:background .15s}
