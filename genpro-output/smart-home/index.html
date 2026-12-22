@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Home</title>
+
+<!-- Manifest: read by GenPro to build the left navigation. See GenPro CONTRACT.md -->
+<script type="application/json" id="proto-manifest">
+{
+  "title": "Smart Home",
+  "intent": "",
+  "device": "mobile",
+  "source": "c4a77b14e5ede1566ca7d1d6de1cb4b0.jpg",
+  "note": "Dữ liệu giả, chữ tạm; nút ngoài kịch bản là nút giả.",
+  "scenarios": [
+    { "id": "SC-01", "title": "Xem tổng quan nhà", "desc": "Home → chọn phòng → play/pause → bật/tắt switch" },
+    { "id": "SC-02", "title": "Điều chỉnh đèn", "desc": "Home → Smart Light → kéo độ sáng → chọn màu → back" },
+    { "id": "SC-03", "title": "Điều chỉnh nhiệt độ", "desc": "Home → Home Temperature → − / + hoặc kéo vòng → back" }
+  ],
+  "toggles": []
+}
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'Urbanist',system-ui,sans-serif;background:#1c120c;color:#fff}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+svg{display:block}
+
+/* App fills the viewport. No device frame here: the Viewer draws it. Standalone: centered at phone size. */
+.app{position:relative;width:100%;max-width:393px;height:100vh;max-height:852px;margin:0 auto;overflow:hidden;background:#3b2316;isolation:isolate}
+.app::before{content:"";position:absolute;inset:-40px;background:url("assets/bg.jpg") center/cover;filter:blur(22px) sepia(.7) saturate(1.7) brightness(.75);z-index:-2}
+.app::after{content:"";position:absolute;inset:0;z-index:-1;background:
+  radial-gradient(120% 55% at 105% 25%,rgba(255,128,40,.5),transparent 60%),
+  radial-gradient(90% 45% at -5% 100%,rgba(255,150,60,.28),transparent 60%),
+  linear-gradient(180deg,rgba(60,32,18,.5),rgba(30,17,10,.82))}
+.screen{position:absolute;inset:0;overflow:hidden}
+
+/* ---- shared ---- */
+.glass{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.circ{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.circ svg{width:20px;height:20px}
+.chip{height:36px;padding:0 16px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.85);white-space:nowrap;flex:none}
+.chip.sel{background:#fff;color:#2a1a12;border-color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.top{position:absolute;top:22px;left:20px;right:20px;display:flex;align-items:center;gap:14px;z-index:4}
+.seg{display:flex;gap:6px}
+.ttl{position:absolute;top:94px;left:0;right:0;text-align:center;font-size:27px;font-weight:500;letter-spacing:.2px;z-index:4}
+.nav{position:absolute;left:16px;right:16px;bottom:20px;height:66px;border-radius:24px;display:flex;justify-content:space-around;align-items:center;z-index:6}
+.nav-i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.78)}
+.nav-i svg{width:22px;height:22px}
+.nav-i.on{background:rgba(0,0,0,.24);color:#fff}
+.nav-i.on-light{color:#f7e27c}
+.nav-i.on-temp{color:#ff8a4c}
+
+/* ---- home ---- */
+.home-in{position:absolute;inset:0;overflow-y:auto;padding:22px 18px 110px;scrollbar-width:none}
+.hbar{display:flex;align-items:center;gap:10px}
+.hbar .sp{flex:1}
+.bell{color:#ff8a4c}
+.avatar{width:44px;height:44px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.55);flex:none}
+.hello{display:flex;align-items:center;justify-content:space-between;margin-top:22px}
+.hello h1{font-size:31px;font-weight:500;letter-spacing:.3px}
+.hello p{font-size:13px;color:rgba(255,255,255,.6);margin-top:2px}
+.rooms{display:flex;gap:8px;margin-top:22px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.rooms .circ{width:36px;height:36px}
+.rooms .circ svg{width:16px;height:16px}
+.player{margin-top:16px;border-radius:24px;padding:10px;display:flex;gap:12px}
+.cover{width:84px;height:84px;border-radius:16px;background:url("assets/bg.jpg") 70% 40%/cover;flex:none;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.pl{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;padding:3px 2px}
+.pl-h{display:flex;justify-content:space-between;align-items:flex-start}
+.pl-h svg{width:16px;height:16px;color:rgba(255,255,255,.85)}
+.pl b{display:block;font-size:14px;font-weight:600}
+.pl small{font-size:11px;color:rgba(255,255,255,.55)}
+.bar{display:flex;align-items:center;gap:8px;font-size:10px;color:rgba(255,255,255,.55)}
+.bar i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.2);position:relative}
+.bar i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:42%;background:#fff;border-radius:2px}
+.ctrl{display:flex;justify-content:space-between;align-items:center}
+.ctrl button{width:26px;height:26px;display:grid;place-items:center;color:rgba(255,255,255,.75)}
+.ctrl svg{width:15px;height:15px}
+.ctrl .pp{color:#fff}
+.ctrl .pp svg{width:18px;height:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.card{height:160px;border-radius:24px;position:relative;overflow:hidden;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer}
+.card.dark{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(0,0,0,.18));border:1px solid rgba(255,255,255,.14)}
+.card.white{background:#fbf7f4;color:#2a1a12;justify-content:space-between;cursor:default}
+.card.peach{background:linear-gradient(160deg,#f7c6aa,#e89878);color:#3a1f12;justify-content:space-between;cursor:default}
+.card h3{font-size:15px;font-weight:600;position:relative}
+.card small{font-size:11px;opacity:.7;position:relative}
+.c-lamp{position:absolute;top:-30px;left:50%;width:150px;transform:translateX(-56%)}
+.c-glow{position:absolute;top:58px;left:50%;width:150px;height:90px;transform:translateX(-58%)}
+.big{font-size:27px;font-weight:700;letter-spacing:.5px}
+.row{display:flex;align-items:center;justify-content:space-between}
+.wifi-ic{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.45);display:grid;place-items:center}
+.wifi-ic svg{width:18px;height:18px}
+.mini{position:absolute;top:18px;left:16px;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#efe5de);color:#2a1a12;display:grid;place-items:center;font-weight:700;font-size:15px;box-shadow:0 0 0 6px rgba(255,255,255,.14),0 0 0 7px rgba(255,255,255,.3),0 10px 20px rgba(0,0,0,.3)}
+.vsw{position:absolute;right:12px;bottom:14px;width:24px;height:42px;border-radius:12px;background:rgba(255,255,255,.28);padding:3px;display:flex;flex-direction:column;justify-content:flex-end}
+.vsw::after{content:"";width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.vsw.on{background:#f07a3e;justify-content:flex-start}
+.vsw.tr{top:14px;bottom:auto}
+.hsw{width:42px;height:24px;border-radius:12px;background:#d9cfc8;padding:3px;display:flex}
+.hsw::after{content:"";width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.hsw.on{background:#f07a3e;justify-content:flex-end}
+
+/* ---- light ---- */
+.lamp{position:absolute;inset:0;pointer-events:none}
+.cord{position:absolute;left:50%;top:0;width:1.5px;height:232px;background:#141414;transform:translateX(-50%)}
+.lamp-img{mix-blend-mode:multiply;filter:brightness(1.3) contrast(1.4);
+  -webkit-mask-image:radial-gradient(ellipse 52% 32% at 50% 55%,#000 80%,transparent 100%);
+  mask-image:radial-gradient(ellipse 52% 32% at 50% 55%,#000 80%,transparent 100%)}
+.lamp .lamp-img{position:absolute;top:100px;left:50%;width:300px;transform:translateX(-50%)}
+.glow{position:absolute;top:262px;left:50%;width:340px;height:320px;transform:translateX(-50%);background:radial-gradient(ellipse 50% 50% at 50% 12%,var(--c) 0%,transparent 72%);mix-blend-mode:screen;filter:blur(8px);transition:opacity .15s}
+.glow::before{content:"";position:absolute;left:50%;top:6px;width:200px;height:16px;transform:translateX(-50%);border-radius:50%;background:var(--c);filter:blur(3px)}
+.dome{position:absolute;top:360px;left:0;width:100%;height:470px}
+.dome svg{width:100%;height:100%;touch-action:none;cursor:pointer}
+.knob{filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.pct{position:absolute;top:168px;left:0;right:0;text-align:center;pointer-events:none}
+.pct b{font-size:58px;font-weight:600;letter-spacing:1px}
+.pct sup{font-size:26px;font-weight:600;vertical-align:28px;margin-left:2px}
+.pct span{display:block;font-size:17px;color:rgba(255,255,255,.75);margin-top:-4px}
+.colors{position:absolute;top:688px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:14px;z-index:4}
+.cbtn{width:44px;height:60px;border-radius:22px;display:grid;place-items:center;border:1px solid transparent}
+.cbtn.sel{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.2)}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--c);transition:all .15s}
+.cbtn.sel .dot{width:26px;height:26px;box-shadow:0 0 18px var(--c)}
+
+/* ---- temp ---- */
+.tdial{position:absolute;top:150px;left:50%;transform:translateX(-50%);width:360px;height:330px;z-index:2}
+.tdial svg{width:100%;height:100%;touch-action:none;cursor:pointer}
+.tdial text{fill:#fff;font-family:'Urbanist',system-ui,sans-serif;font-weight:600}
+.tcore{filter:drop-shadow(0 14px 24px rgba(0,0,0,.35))}
+.pm{position:absolute;top:500px;left:0;right:0;display:flex;justify-content:center;gap:72px;z-index:3}
+.pm button{width:50px;height:50px;border-radius:14px;background:#fbf7f4;color:#2a1a12;display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.28)}
+.pm svg{width:20px;height:20px}
+.sched{position:absolute;top:612px;left:22px;right:22px;z-index:3}
+.sched p{font-size:14px;margin-bottom:12px}
+.sched .r{display:flex;align-items:center;gap:12px;font-size:13px;color:rgba(255,255,255,.7)}
+.time{height:40px;padding:0 18px;border-radius:999px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.08);font-size:16px;font-weight:500;color:#fff}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+/* ---------- state ---------- */
+const FLAGS = {};                            // no toggles in this prototype (input.md: Toggles = None)
+const fresh = () => ({
+  screen: 'home', room: 'living', playing: true, lightOn: true, alarmOn: true, tempOn: true,
+  device: 'd1', dev: { d1: { b: 64, c: '#f7e27c' }, d2: { b: 40, c: '#ffffff' } },
+  troom: 'living', rooms: { living: { goal: 24, now: 15 }, bedroom: { goal: 22, now: 18 } }
+});
+let S = fresh();
+function set(patch){ Object.assign(S, patch); render(); }
+function go(screen){ set({ screen }); }
+const stop = (e) => e.stopPropagation();
+
+/* ---------- icons + geometry ---------- */
+const ic = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I = {
+  home: ic('<path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/>'),
+  bulb: ic('<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'),
+  thermo: ic('<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>'),
+  gear: ic('<path d="M12 2.5 20.2 7.2v9.6L12 21.5l-8.2-4.7V7.2z"/><circle cx="12" cy="12" r="3"/>'),
+  back: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  menu: ic('<path d="M6 9.5h12M6 14.5h8"/>'),
+  bell: ic('<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>'),
+  search: ic('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),
+  plus: ic('<path d="M12 5v14M5 12h14"/>'),
+  minus: ic('<path d="M5 12h14"/>'),
+  repeat: ic('<path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/>'),
+  prev: ic('<path d="M11 7v10l-7-5zM19 7v10l-7-5z" fill="currentColor" stroke="none"/>'),
+  next: ic('<path d="M13 7v10l7-5zM5 7v10l7-5z" fill="currentColor" stroke="none"/>'),
+  play: ic('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>'),
+  pause: ic('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>'),
+  heart: ic('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  wifi: ic('<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1" fill="currentColor"/>'),
+  music: ic('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>')
+};
+const AVATAR = `<svg viewBox="0 0 44 44"><defs><linearGradient id="av" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3c9a8"/><stop offset="1" stop-color="#c7714a"/></linearGradient></defs><rect width="44" height="44" fill="url(#av)"/><circle cx="22" cy="17" r="7.5" fill="#5a2f1d"/><path d="M8 44c1.5-9 7.5-13.5 14-13.5S34.5 35 36 44z" fill="#5a2f1d"/></svg>`;
+
+// angle in degrees, 0 = right, 90 = up (screen y grows down)
+const pt = (cx, cy, r, deg) => { const a = deg * Math.PI / 180; return [+(cx + r * Math.cos(a)).toFixed(1), +(cy - r * Math.sin(a)).toFixed(1)]; };
+const arc = (cx, cy, r, a1, a2) => { const [x1, y1] = pt(cx, cy, r, a1), [x2, y2] = pt(cx, cy, r, a2); return `M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}`; };
+
+const NAV = (cur) => `
+  <button class="nav-i ${cur === 'home' ? 'on' : ''}" onclick="go('home')">${I.home}</button>
+  <button class="nav-i ${cur === 'light' ? 'on on-light' : ''}" onclick="go('light')">${I.bulb}</button>
+  <button class="nav-i ${cur === 'temp' ? 'on on-temp' : ''}" onclick="go('temp')">${I.thermo}</button>
+  <button class="nav-i">${I.gear}</button>`;
+
+/* ---------- screens ----------
+   Screen root = data-gp="<screen>"; data-gp="<screen>.<name>" on every component the PO may annotate.
+   On-screen text = whole literal strings, so GenPro Inspect can find and edit it. */
+function scrHome(){
+  const d1 = S.dev.d1, sel = (r) => S.room === r ? 'sel' : '';
+  return `<div class="screen" data-gp="home"><div class="home-in">
+    <div class="hbar">
+      <button class="circ glass" data-gp="home.menu">${I.menu}</button>
+      <span class="sp"></span>
+      <button class="circ glass bell" data-gp="home.bell">${I.bell}</button>
+      <button class="avatar" data-gp="home.avatar">${AVATAR}</button>
+    </div>
+    <div class="hello">
+      <div><h1 data-gp="home.title">Hi Lisa</h1><p data-gp="home.subtitle">Welcome Home</p></div>
+      <button class="circ glass" data-gp="home.search">${I.search}</button>
+    </div>
+    <div class="rooms">
+      <button class="circ glass" data-gp="home.add-room">${I.plus}</button>
+      <button class="chip ${sel('living')}" data-gp="home.room-living" onclick="set({room:'living'})">Living Room</button>
+      <button class="chip ${sel('kitchen')}" data-gp="home.room-kitchen" onclick="set({room:'kitchen'})">Kitchen</button>
+      <button class="chip ${sel('bedroom')}" data-gp="home.room-bedroom" onclick="set({room:'bedroom'})">Bedroom</button>
+    </div>
+    <div class="player glass" data-gp="home.player">
+      <div class="cover"></div>
+      <div class="pl">
+        <div class="pl-h"><div><b>Highest in the room</b><small>Depeche Mode</small></div>${I.music}</div>
+        <div class="bar"><i></i><span>1:24</span></div>
+        <div class="ctrl">
+          <button>${I.repeat}</button><button>${I.prev}</button>
+          <button class="pp" data-gp="home.play" onclick="set({playing:!S.playing})">${S.playing ? I.pause : I.play}</button>
+          <button>${I.next}</button><button>${I.heart}</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card dark" data-gp="home.card-light" onclick="go('light')">
+        <img class="c-lamp lamp-img" src="assets/lamp.jpg" alt="">
+        <div class="c-glow glow" style="--c:${d1.c};top:52px;width:150px;height:110px;opacity:${S.lightOn ? .25 + d1.b / 130 : 0}"></div>
+        <h3>Smart Light</h3><small>Brightness ${d1.b}%</small>
+        <button class="vsw ${S.lightOn ? 'on' : ''}" data-gp="home.light-switch" onclick="stop(event);set({lightOn:!S.lightOn})"></button>
+      </div>
+      <div class="card white" data-gp="home.card-alarm">
+        <h3>Alarm</h3>
+        <div><div class="big">07:00</div><small>Work</small></div>
+        <div class="row"><small>${S.alarmOn ? 'On' : 'Off'}</small>
+          <button class="hsw ${S.alarmOn ? 'on' : ''}" data-gp="home.alarm-switch" onclick="set({alarmOn:!S.alarmOn})"></button></div>
+      </div>
+      <div class="card peach" data-gp="home.card-wifi">
+        <div class="wifi-ic">${I.wifi}</div>
+        <div><h3>Wi-Fi</h3><small>RTAA56-728899</small></div>
+      </div>
+      <div class="card dark" data-gp="home.card-temp" onclick="go('temp')">
+        <div class="mini">${S.rooms.living.goal}°C</div>
+        <h3>Home<br>Temperature</h3>
+        <button class="vsw tr ${S.tempOn ? 'on' : ''}" data-gp="home.temp-switch" onclick="stop(event);set({tempOn:!S.tempOn})"></button>
+      </div>
+    </div>
+  </div>
+  <nav class="nav glass" data-gp="home.nav">${NAV('home')}</nav></div>`;
+}
+
+/* light: dome dial, center (196.5, 230), r 180 in a 393 × 470 viewBox; 0% = left, 100% = right */
+const LC = [196.5, 230], LR = 180;
+const lightGeo = (b) => { const a = 180 - b * 1.8; return { prog: arc(LC[0], LC[1], LR, 180, a), knob: pt(LC[0], LC[1], LR, a) }; };
+const glowOp = (b) => S.lightOn ? .15 + b / 100 * .85 : 0;
+function scrLight(){
+  const d = S.dev[S.device], g = lightGeo(d.b);
+  const dot = (c) => `cbtn ${d.c === c ? 'sel' : ''}`;
+  return `<div class="screen" data-gp="light">
+    <div class="top">
+      <button class="circ glass" data-gp="light.back" onclick="go('home')">${I.back}</button>
+      <div class="seg">
+        <button class="chip ${S.device === 'd1' ? 'sel' : ''}" data-gp="light.device-1" onclick="set({device:'d1'})">Device 1</button>
+        <button class="chip ${S.device === 'd2' ? 'sel' : ''}" data-gp="light.device-2" onclick="set({device:'d2'})">Device 2</button>
+      </div>
+    </div>
+    <h1 class="ttl" data-gp="light.title">Smart Light</h1>
+    <div class="dome" data-gp="light.brightness">
+      <svg id="ldial" viewBox="0 0 393 470" onpointerdown="drag(event,'light')">
+        <defs><linearGradient id="dfill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient></defs>
+        <path d="${arc(LC[0], LC[1], LR, 180, 0)}L376.5 470L16.5 470Z" fill="url(#dfill)"/>
+        <path d="${arc(LC[0], LC[1], LR, 180, 0)}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2"/>
+        <path id="lprog" d="${g.prog}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+        <circle id="lknob" class="knob" cx="${g.knob[0]}" cy="${g.knob[1]}" r="12" fill="#fff"/>
+      </svg>
+      <div class="pct"><b id="lpct">${d.b}</b><sup>%</sup><span>Brightness</span></div>
+    </div>
+    <div class="lamp" data-gp="light.lamp">
+      <div class="cord"></div>
+      <img class="lamp-img" src="assets/lamp.jpg" alt="">
+      <div class="glow" id="lglow" style="--c:${d.c};opacity:${glowOp(d.b)}"></div>
+    </div>
+    <div class="colors" data-gp="light.colors">
+      <button class="${dot('#ffffff')}" onclick="pickColor('#ffffff')"><i class="dot" style="--c:#ffffff"></i></button>
+      <button class="${dot('#9fe3d6')}" onclick="pickColor('#9fe3d6')"><i class="dot" style="--c:#9fe3d6"></i></button>
+      <button class="${dot('#f7e27c')}" onclick="pickColor('#f7e27c')"><i class="dot" style="--c:#f7e27c"></i></button>
+      <button class="${dot('#f39b9b')}" onclick="pickColor('#f39b9b')"><i class="dot" style="--c:#f39b9b"></i></button>
+      <button class="${dot('#9d8cf2')}" onclick="pickColor('#9d8cf2')"><i class="dot" style="--c:#9d8cf2"></i></button>
+    </div>
+    <nav class="nav glass" data-gp="light.nav">${NAV('light')}</nav></div>`;
+}
+function pickColor(c){ S.dev[S.device].c = c; render(); }
+function patchLight(){                       // update the dial in place while dragging (no re-render: keeps the image)
+  const b = S.dev[S.device].b, g = lightGeo(b);
+  document.getElementById('lprog').setAttribute('d', g.prog);
+  const k = document.getElementById('lknob'); k.setAttribute('cx', g.knob[0]); k.setAttribute('cy', g.knob[1]);
+  document.getElementById('lpct').textContent = b;
+  document.getElementById('lglow').style.opacity = glowOp(b);
+}
+
+/* temp: ring dial, center (180, 175) in a 360 × 330 viewBox; 10°C = left, 20°C = top, 30°C = right */
+const TC = [180, 175], TR = 112, tA = (v) => 180 - (v - 10) * 9;
+function scrTemp(){
+  const r = S.rooms[S.troom], lo = Math.min(r.now, r.goal), hi = Math.max(r.now, r.goal);
+  const gk = pt(TC[0], TC[1], TR, tA(r.goal)), nk = pt(TC[0], TC[1], TR, tA(r.now));
+  const nl = pt(TC[0], TC[1], 150, tA(r.now)), t1 = pt(TC[0], TC[1], 128, tA(r.now)), t2 = pt(TC[0], TC[1], 136, tA(r.now));
+  return `<div class="screen" data-gp="temp">
+    <div class="top">
+      <button class="circ glass" data-gp="temp.back" onclick="go('home')">${I.back}</button>
+      <div class="seg">
+        <button class="chip ${S.troom === 'living' ? 'sel' : ''}" data-gp="temp.room-living" onclick="set({troom:'living'})">Living room</button>
+        <button class="chip ${S.troom === 'bedroom' ? 'sel' : ''}" data-gp="temp.room-bedroom" onclick="set({troom:'bedroom'})">Bedroom</button>
+      </div>
+    </div>
+    <h1 class="ttl" data-gp="temp.title">Home Temperatures</h1>
+    <div class="tdial" data-gp="temp.dial">
+      <svg id="tdial" viewBox="0 0 360 330" onpointerdown="drag(event,'temp')">
+        <defs>
+          <radialGradient id="tdisk" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#1e0f08" stop-opacity=".55"/></radialGradient>
+          <radialGradient id="tcore" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eadfd8"/></radialGradient>
+          <linearGradient id="tprog" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ff8a4c"/></linearGradient>
+        </defs>
+        <circle cx="180" cy="175" r="128" fill="url(#tdisk)" stroke="rgba(255,255,255,.14)"/>
+        <path d="${arc(TC[0], TC[1], TR, 180, 0)}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3"/>
+        <path d="${arc(TC[0], TC[1], TR, tA(lo), tA(hi))}" fill="none" stroke="url(#tprog)" stroke-width="4" stroke-linecap="round"/>
+        <path d="M40 175H48M312 175H320M180 34V44M${t1[0]} ${t1[1]}L${t2[0]} ${t2[1]}" stroke="rgba(255,255,255,.7)" stroke-width="1.5"/>
+        <text x="6" y="179" font-size="12">10°C</text>
+        <text x="354" y="179" font-size="12" text-anchor="end">30°C</text>
+        <text x="180" y="27" font-size="12" text-anchor="middle">20°C</text>
+        <text x="${nl[0] - 8}" y="${nl[1] - 6}" font-size="12" text-anchor="middle">${r.now}°C</text>
+        <text x="${nl[0] - 8}" y="${nl[1] + 7}" font-size="10" text-anchor="middle" opacity=".75">Now</text>
+        <circle cx="${nk[0]}" cy="${nk[1]}" r="6" fill="#fff" stroke="#7fd1c4" stroke-width="3"/>
+        <circle class="knob" cx="${gk[0]}" cy="${gk[1]}" r="7" fill="#f07a3e" stroke="#fff" stroke-width="2.5"/>
+        <circle class="tcore" cx="180" cy="175" r="74" fill="url(#tcore)"/>
+        <text x="180" y="160" font-size="15" text-anchor="middle" style="fill:#9a8a80;font-weight:500">Goal</text>
+        <text x="176" y="200" font-size="38" text-anchor="middle" style="fill:#2a1a12">${r.goal}<tspan font-size="18" dy="-15">°C</tspan></text>
+      </svg>
+    </div>
+    <div class="pm">
+      <button data-gp="temp.minus" onclick="stepGoal(-1)">${I.minus}</button>
+      <button data-gp="temp.plus" onclick="stepGoal(1)">${I.plus}</button>
+    </div>
+    <div class="sched" data-gp="temp.schedule">
+      <p>Schedule from:</p>
+      <div class="r"><button class="time" data-gp="temp.schedule-from">15:00</button>to<button class="time" data-gp="temp.schedule-to">22:00</button></div>
+    </div>
+    <nav class="nav glass" data-gp="temp.nav">${NAV('temp')}</nav></div>`;
+}
+const clampT = (v) => Math.max(10, Math.min(30, v));
+function stepGoal(d){ const r = S.rooms[S.troom]; r.goal = clampT(r.goal + d); render(); }
+
+/* drag on a dial: pointer angle around the dial center → value (top half only) */
+function drag(e, kind){
+  e.preventDefault();
+  const move = (ev) => {
+    const svg = document.getElementById(kind === 'light' ? 'ldial' : 'tdial');
+    if (!svg) return;
+    const box = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    const x = (ev.clientX - box.left) * vb.width / box.width, y = (ev.clientY - box.top) * vb.height / box.height;
+    const [cx, cy] = kind === 'light' ? LC : TC;
+    let a = Math.atan2(cy - y, x - cx) * 180 / Math.PI;
+    if (a < 0) a = x < cx ? 180 : 0;
+    const t = (180 - a) / 180;
+    if (kind === 'light'){ S.dev[S.device].b = Math.round(t * 100); patchLight(); }
+    else { S.rooms[S.troom].goal = clampT(Math.round(10 + t * 20)); render(); }
+  };
+  move(e);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', () => { window.removeEventListener('pointermove', move); render(); }, { once: true });
+}
+
+const SCREENS = { home: scrHome, light: scrLight, temp: scrTemp };
+function render(){
+  document.getElementById('app').innerHTML = SCREENS[S.screen]();
+}
+
+/* ---------- contract: scenarios + simulations ---------- */
+window.PROTO = {
+  go(id){
+    S = fresh();                            // reset data, keep FLAGS
+    if (id === 'SC-01' || id === 'SC-02' || id === 'SC-03') S.screen = 'home';   // all three start on home
+    render();
+  },
+  toggle(id, value){ FLAGS[id] = value; }
+};
+
+/* --- Viewer bridge: copy as-is --- */
+window.addEventListener('message', (e) => {
+  const m = e.data;
+  if (!m || m.proto !== 'viewer') return;
+  if (m.type === 'go' && PROTO.go) PROTO.go(m.id);
+  if (m.type === 'toggle' && PROTO.toggle) PROTO.toggle(m.id, m.value);
+});
+
+render();
+</script>
+</body>
+</html>
